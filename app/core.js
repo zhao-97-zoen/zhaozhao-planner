@@ -924,6 +924,27 @@ function saveYearSummary(db, now, customText) {
 }
 
 // ---------- 资金支出 ----------
+// 解析一笔支出所属板块：先按 id，id 悬空时按记录里留存的名称兜底；找不到返回 null
+function resolveExpenseCategory(db, expense) {
+  const cats = db.expenseCategories || [];
+  if (!expense) return null;
+  if (expense.categoryId && expense.categoryId !== '') {
+    const byId = cats.find(c => c.id === expense.categoryId);
+    if (byId) return byId;
+  }
+  if (expense.categoryName && expense.categoryName !== '') {
+    const byName = cats.find(c => c.name === expense.categoryName);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+// 取支出板块显示名：优先 id 命中，其次名称兜底，空记录显示未归类
+function expenseCategoryName(db, expense) {
+  const cat = resolveExpenseCategory(db, expense);
+  return cat ? cat.name : (expense.categoryId || expense.categoryName ? '未知' : '未归类');
+}
+
 function addExpenseCategory(db, name) {
   const cat = { id: uid('ecat'), name: String(name).trim() };
   if (!cat.name) throw new Error('板块名称不能为空');
@@ -950,14 +971,21 @@ function removeExpenseCategory(db, id) {
   return cat;
 }
 
+function categoryNameById(db, categoryId) {
+  const cat = (db.expenseCategories || []).find(c => c.id === categoryId);
+  return cat ? cat.name : '';
+}
+
 function addExpense(db, input) {
   const amount = Number(input.amount);
   if (!isFinite(amount) || amount < 0) throw new Error('金额必须为非负数字');
+  const categoryId = input.categoryId || '';
   const item = {
     id: uid('exp'),
     amount: Math.round(amount * 100) / 100,
     date: input.date || dayKey(new Date()),
-    categoryId: input.categoryId || '',
+    categoryId,
+    categoryName: categoryNameById(db, categoryId),
     note: String(input.note || '').trim()
   };
   db.expenses.push(item);
@@ -973,7 +1001,10 @@ function updateExpense(db, id, patch) {
     e.amount = Math.round(amount * 100) / 100;
   }
   if (patch.date !== undefined) e.date = patch.date;
-  if (patch.categoryId !== undefined) e.categoryId = patch.categoryId;
+  if (patch.categoryId !== undefined) {
+    e.categoryId = patch.categoryId;
+    e.categoryName = categoryNameById(db, patch.categoryId);
+  }
   if (patch.note !== undefined) e.note = String(patch.note).trim();
   return e;
 }
@@ -986,20 +1017,31 @@ function removeExpense(db, id) {
 }
 
 // 按月统计：返回 { monthKey, total, byCategory: [{categoryId, name, amount, percent}] }
+// 板块解析：先按 id，id 悬空时按记录留存的名称兜底匹配同名板块
 function expenseByMonth(db, now) {
   const mk = monthKey(now);
   const list = db.expenses.filter(e => monthKeyOf(e.date) === mk);
   const total = list.reduce((s, e) => s + e.amount, 0);
-  const byCategory = db.expenseCategories.map(cat => {
-    const amount = list.filter(e => e.categoryId === cat.id).reduce((s, e) => s + e.amount, 0);
-    const percent = total === 0 ? 0 : Math.round((amount / total) * 100);
-    return { categoryId: cat.id, name: cat.name, amount, percent };
-  }).filter(x => x.amount > 0);
-  // 未归类支出单独列
-  const uncategorized = list.filter(e => !e.categoryId)
-    .reduce((s, e) => s + e.amount, 0);
+  const groups = new Map();
+  let uncategorized = 0;
+  list.forEach(e => {
+    const cat = resolveExpenseCategory(db, e);
+    if (cat) {
+      const g = groups.get(cat.id) || { categoryId: cat.id, name: cat.name, amount: 0 };
+      g.amount += Number(e.amount || 0);
+      groups.set(cat.id, g);
+    } else {
+      uncategorized += Number(e.amount || 0);
+    }
+  });
+  const byCategory = Array.from(groups.values()).map(g => ({
+    categoryId: g.categoryId,
+    name: g.name,
+    amount: Math.round(g.amount * 100) / 100,
+    percent: total === 0 ?  0 : Math.round((g.amount / total) * 100)
+  })).sort((a, b) => b.amount - a.amount);
   if (uncategorized > 0) {
-    byCategory.push({ categoryId: '', name: '未归类', amount: uncategorized, percent: total === 0 ? 0 : Math.round((uncategorized / total) * 100) });
+    byCategory.push({ categoryId: '', name: '未归类', amount: Math.round(uncategorized * 100) / 100, percent: total === 0 ? 0 : Math.round((uncategorized / total) * 100) });
   }
   return { monthKey: mk, total: Math.round(total * 100) / 100, byCategory };
 }
@@ -1072,6 +1114,7 @@ const Core = {
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory,
+  resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
   pieSlices, pieSlicePath, polar
 };
