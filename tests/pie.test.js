@@ -57,9 +57,9 @@ runSuite('问题3 · 支出饼图扇区', [
     }
   },
   {
-    name: '占比与金额一致，未归类也可成扇区',
+    name: '单一板块金额与占比正确',
     fn() {
-      const slices = C.pieSlices([{ name: '未归类', amount: 25 }], 100);
+      const slices = C.pieSlices([{ name: '餐饮', amount: 25 }], 100);
       eq(slices[0].amount, 25, '金额保留');
       eq(slices[0].percent, 100, '唯一扇区 100%');
     }

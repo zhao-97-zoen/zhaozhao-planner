@@ -127,18 +127,17 @@ runSuite('阶段7 · 支出统计', [
     }
   },
   {
-    name: '未归类支出单独列出并计入占比',
+    name: '未归属板块的支出不进饼图分组',
     fn() {
       const { db } = freshStore();
       db.expenses.push(
-        { id: 'e1', amount: 30, date: '2026-12-10', categoryId: '' },
-        { id: 'e2', amount: 70, date: '2026-12-11', categoryId: '' }
+        { id: 'e1', amount: 30, date: '2026-12-10', categoryId: '', categoryName: '' },
+        { id: 'e2', amount: 70, date: '2026-12-11', categoryId: '', categoryName: '' }
       );
       const r = C.expenseByMonth(db, NOW);
-      const u = r.byCategory.find(x => x.categoryId === '');
-      assert(u, '有未归类项');
-      eq(u.amount, 100, '未归类 100');
-      eq(u.percent, 100, '占比 100%');
+      eq(r.byCategory.length, 0, '饼图不含未归属记录');
+      eq(r.total, 100, '总支出仍为 100');
+      eq(r.classified, 0, '已归类金额为 0');
     }
   },
   {

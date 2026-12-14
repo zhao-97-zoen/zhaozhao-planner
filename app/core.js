@@ -939,10 +939,11 @@ function resolveExpenseCategory(db, expense) {
   return null;
 }
 
-// 取支出板块显示名：优先 id 命中，其次名称兜底，空记录显示未归类
+// 取支出板块显示名：优先 id 命中，其次名称兜底；未命中时回显记录留存名称，仍为空则返回空串
 function expenseCategoryName(db, expense) {
   const cat = resolveExpenseCategory(db, expense);
-  return cat ? cat.name : (expense.categoryId || expense.categoryName ? '未知' : '未归类');
+  if (cat) return cat.name;
+  return expense.categoryName || '';
 }
 
 function addExpenseCategory(db, name) {
@@ -951,6 +952,15 @@ function addExpenseCategory(db, name) {
   if (db.expenseCategories.some(c => c.name === cat.name)) throw new Error('板块已存在');
   db.expenseCategories.push(cat);
   return cat;
+}
+
+// 按名称取已有板块，不存在则新建；空名抛错。便于记账时直接输入新板块名自动建档
+function ensureExpenseCategory(db, name) {
+  const trimmed = String(name == null ? '' : name).trim();
+  if (!trimmed) throw new Error('板块名称不能为空');
+  const existing = db.expenseCategories.find(c => c.name === trimmed);
+  if (existing) return existing;
+  return addExpenseCategory(db, trimmed);
 }
 
 function renameExpenseCategory(db, id, name) {
@@ -966,7 +976,9 @@ function renameExpenseCategory(db, id, name) {
 function removeExpenseCategory(db, id) {
   const cat = db.expenseCategories.find(c => c.id === id);
   if (!cat) return null;
-  db.expenses.forEach(e => { if (e.categoryId === id) e.categoryId = ''; });
+  db.expenses.forEach(e => {
+    if (e.categoryId === id) { e.categoryId = ''; e.categoryName = ''; }
+  });
   db.expenseCategories = db.expenseCategories.filter(c => c.id !== id);
   return cat;
 }
@@ -1016,34 +1028,31 @@ function removeExpense(db, id) {
   return e;
 }
 
-// 按月统计：返回 { monthKey, total, byCategory: [{categoryId, name, amount, percent}] }
-// 板块解析：先按 id，id 悬空时按记录留存的名称兜底匹配同名板块
+// 按月统计：返回 { monthKey, total, classified, byCategory: [{categoryId, name, amount, percent}] }
+// 只统计能归属到真实板块的记录；板块解析先按 id，id 悬空时按记录留存的名称兜底匹配同名板块。
+// 未归属板块的记录不计入饼图；占比分母为已归类金额合计，保证饼图各扇区占比合计 100%。
 function expenseByMonth(db, now) {
   const mk = monthKey(now);
   const list = db.expenses.filter(e => monthKeyOf(e.date) === mk);
-  const total = list.reduce((s, e) => s + e.amount, 0);
+  const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
   const groups = new Map();
-  let uncategorized = 0;
+  let classified = 0;
   list.forEach(e => {
     const cat = resolveExpenseCategory(db, e);
     if (cat) {
       const g = groups.get(cat.id) || { categoryId: cat.id, name: cat.name, amount: 0 };
       g.amount += Number(e.amount || 0);
       groups.set(cat.id, g);
-    } else {
-      uncategorized += Number(e.amount || 0);
+      classified += Number(e.amount || 0);
     }
   });
   const byCategory = Array.from(groups.values()).map(g => ({
     categoryId: g.categoryId,
     name: g.name,
     amount: Math.round(g.amount * 100) / 100,
-    percent: total === 0 ?  0 : Math.round((g.amount / total) * 100)
+    percent: classified === 0 ? 0 : Math.round((g.amount / classified) * 100)
   })).sort((a, b) => b.amount - a.amount);
-  if (uncategorized > 0) {
-    byCategory.push({ categoryId: '', name: '未归类', amount: Math.round(uncategorized * 100) / 100, percent: total === 0 ? 0 : Math.round((uncategorized / total) * 100) });
-  }
-  return { monthKey: mk, total: Math.round(total * 100) / 100, byCategory };
+  return { monthKey: mk, total: Math.round(total * 100) / 100, classified: Math.round(classified * 100) / 100, byCategory };
 }
 
 // 饼图扇区几何：输入板块占比数据，返回每个扇区的角度区间与 SVG 路径（圆心 0,0，半径 r）
@@ -1165,7 +1174,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
-  addExpenseCategory, renameExpenseCategory, removeExpenseCategory,
+  addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
   pieSlices, pieSlicePath, polar,
