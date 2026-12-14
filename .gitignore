@@ -1,0 +1,13 @@
+# 系统/编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
+
+# 依赖与临时目录
+node_modules/
+*.tmp
+*.cache
+
+# 本地备份（按需保留，备份 JSON 不纳入版本库）
+*.backup.json

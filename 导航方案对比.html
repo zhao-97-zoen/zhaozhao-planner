@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>导航方案对比</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #f2f3f5;
+    color: #2b2f36;
+    padding: 24px;
+  }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  .sub { color: #6b7280; font-size: 14px; margin-bottom: 24px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  @media (max-width: 1200px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0,0,0,.08);
+  }
+  .card-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid #eee;
+  }
+  .card-head .tag {
+    display: inline-block;
+    background: #eef2ff; color: #4f46e5;
+    font-size: 12px; padding: 2px 10px; border-radius: 10px; margin-bottom: 6px;
+  }
+  .card-head h2 { font-size: 17px; }
+  .card-head p { font-size: 13px; color: #6b7280; margin-top: 4px; line-height: 1.5; }
+
+  /* 模拟浏览器窗口 */
+  .window {
+    margin: 16px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    overflow: hidden;
+    height: 360px;
+    display: flex;
+    flex-direction: column;
+  }
+  .win-bar {
+    background: #f7f8fa; padding: 8px 12px;
+    display: flex; gap: 6px; border-bottom: 1px solid #eee;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .r{background:#ff5f57;} .y{background:#febc2e;} .g{background:#28c840;}
+
+  /* 方案一：左侧侧边栏 */
+  .side-layout { display: flex; flex: 1; }
+  .sidebar {
+    width: 130px; background: #1f2937; color: #d1d5db;
+    padding: 12px 0; flex-shrink: 0;
+  }
+  .sidebar .logo { color:#fff; font-weight:700; font-size:14px; padding: 0 14px 12px; }
+  .sidebar .item {
+    padding: 9px 14px; font-size: 13px; cursor: pointer;
+  }
+  .sidebar .item.active { background: #4f46e5; color: #fff; }
+  .side-main { flex: 1; padding: 14px; background: #fafafa; overflow: auto; }
+
+  /* 方案二：顶部导航 */
+  .top-layout { flex: 1; display: flex; flex-direction: column; }
+  .topnav {
+    background: #fff; border-bottom: 1px solid #eee;
+    display: flex; padding: 0 14px; gap: 4px; overflow-x: auto;
+  }
+  .topnav .t-item {
+    padding: 12px 10px; font-size: 13px; color: #6b7280; white-space: nowrap;
+    border-bottom: 2px solid transparent;
+  }
+  .topnav .t-item.active { color: #4f46e5; border-bottom-color: #4f46e5; font-weight: 600; }
+  .top-main { flex: 1; padding: 14px; background: #fafafa; overflow: auto; }
+
+  /* 方案三：首页卡片入口 */
+  .home-layout { flex: 1; display: flex; flex-direction: column; background: #fafafa; }
+  .home-head { padding: 14px 16px 6px; }
+  .home-head h3 { font-size: 15px; }
+  .home-head .slogan { font-size: 12px; color:#6b7280; margin-top:2px; }
+  .home-grid {
+    flex: 1; padding: 12px 16px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  .entry {
+    background: #fff; border: 1px solid #eee; border-radius: 10px;
+    padding: 12px; font-size: 13px; display:flex; flex-direction:column; gap:4px;
+  }
+  .entry .e-title { font-weight: 600; }
+  .entry .e-sub { font-size: 11px; color: #9ca3af; }
+
+  /* 通用内容块 */
+  .block { background:#fff; border:1px solid #eee; border-radius:10px; padding:12px; margin-bottom:10px; }
+  .block .b-title { font-size:13px; font-weight:600; margin-bottom:8px; }
+  .task { display:flex; align-items:center; gap:8px; font-size:12px; color:#4b5563; padding:4px 0; }
+  .chk { width:13px; height:13px; border:1.5px solid #c9ced6; border-radius:4px; }
+  .chk.done { background:#4f46e5; border-color:#4f46e5; }
+  .chip { display:inline-block; font-size:11px; background:#f3f4f6; color:#6b7280; border-radius:6px; padding:2px 8px; }
+  .red { color:#dc2626; }
+
+  .pros { padding: 0 18px 18px; font-size: 13px; color: #374151; line-height: 1.7; }
+  .pros li { margin-left: 18px; }
+  .foot-note { margin-top: 24px; font-size: 13px; color: #6b7280; }
+</style>
+</head>
+<body>
+  <h1>三种导航形式 · 布局对比</h1>
+  <p class="sub">下方均为静态示意原型，只展示页面结构和位置关系，不代表真实功能与数据。看完选一个即可。</p>
+
+  <div class="grid">
+
+    <!-- 方案一 -->
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">方案 A</span>
+        <h2>左侧固定侧边栏</h2>
+        <p>左边一列常驻菜单，点哪个右边显示哪个页面，首页随时可回看。</p>
+      </div>
+      <div class="window">
+        <div class="win-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+        <div class="side-layout">
+          <div class="sidebar">
+            <div class="logo">我的规划</div>
+            <div class="item active">首页</div>
+            <div class="item">年目标</div>
+            <div class="item">书单 / 纪录片</div>
+            <div class="item">月计划</div>
+            <div class="item">周计划</div>
+            <div class="item">今日计划</div>
+            <div class="item">资金支出</div>
+            <div class="item">总结</div>
+          </div>
+          <div class="side-main">
+            <div class="block">
+              <div class="b-title">今日计划 <span class="chip">完成 3/5</span></div>
+              <div class="task"><span class="chk done"></span>背英语单词</div>
+              <div class="task"><span class="chk done"></span>专业课作业</div>
+              <div class="task"><span class="chk"></span>健身 1 小时</div>
+              <div class="task"><span class="chk"></span>看纪录片 40 分钟</div>
+              <div class="task"><span class="chk"></span>复习概率论 <span class="red">· 逾期</span></div>
+            </div>
+            <div class="block">
+              <div class="b-title">本月摘要</div>
+              <div class="task">月计划完成率 62% · 支出 ¥486</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="pros">
+        <li>模块多也能一眼看完，切换直接。</li>
+        <li>当前所在模块高亮，不易迷路。</li>
+        <li>缺点：左侧占一条宽度，内容区略窄。</li>
+      </ul>
+    </div>
+
+    <!-- 方案二 -->
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">方案 B</span>
+        <h2>顶部横向导航栏</h2>
+        <p>页面顶部一排标签左右切换，页面更宽更清爽。</p>
+      </div>
+      <div class="window">
+        <div class="win-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+        <div class="top-layout">
+          <div class="topnav">
+            <div class="t-item active">首页</div>
+            <div class="t-item">年目标</div>
+            <div class="t-item">书单</div>
+            <div class="t-item">月计划</div>
+            <div class="t-item">周计划</div>
+            <div class="t-item">今日</div>
+            <div class="t-item">支出</div>
+            <div class="t-item">总结</div>
+          </div>
+          <div class="top-main">
+            <div class="block">
+              <div class="b-title">今日计划 <span class="chip">完成 3/5</span></div>
+              <div class="task"><span class="chk done"></span>背英语单词</div>
+              <div class="task"><span class="chk done"></span>专业课作业</div>
+              <div class="task"><span class="chk"></span>健身 1 小时</div>
+              <div class="task"><span class="chk"></span>看纪录片 40 分钟</div>
+              <div class="task"><span class="chk"></span>复习概率论 <span class="red">· 逾期</span></div>
+            </div>
+            <div class="block">
+              <div class="b-title">励志语</div>
+              <div class="task">“今天的努力，是明天的底气。”</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="pros">
+        <li>内容区横向更宽，适合卡片、列表。</li>
+        <li>界面简洁，观感清爽。</li>
+        <li>缺点：模块太多时顶部标签会挤、需要横滑。</li>
+      </ul>
+    </div>
+
+    <!-- 方案三 -->
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">方案 C</span>
+        <h2>首页卡片入口</h2>
+        <p>不设常驻菜单，首页放各模块卡片，点卡片进对应模块，返回首页再切换。</p>
+      </div>
+      <div class="window">
+        <div class="win-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+        <div class="home-layout">
+          <div class="home-head">
+            <h3>早上好，今天也要加油</h3>
+            <div class="slogan">“今天的努力，是明天的底气。”</div>
+          </div>
+          <div class="home-grid">
+            <div class="entry"><span class="e-title">今日计划</span><span class="e-sub">3/5 已完成</span></div>
+            <div class="entry"><span class="e-title">年目标</span><span class="e-sub">进行中</span></div>
+            <div class="entry"><span class="e-title">书单 / 纪录片</span><span class="e-sub">已读 2 本</span></div>
+            <div class="entry"><span class="e-title">月计划</span><span class="e-sub">完成 62%</span></div>
+            <div class="entry"><span class="e-title">周计划</span><span class="e-sub">本周重点 3 项</span></div>
+            <div class="entry"><span class="e-title">资金支出</span><span class="e-sub">本月 ¥486</span></div>
+            <div class="entry"><span class="e-title">周 / 月总结</span><span class="e-sub">自动生成可改</span></div>
+            <div class="entry"><span class="e-title">年总结</span><span class="e-sub">年底回看</span></div>
+          </div>
+        </div>
+      </div>
+      <ul class="pros">
+        <li>首页信息集中，像看一块仪表盘。</li>
+        <li>进入模块要先回首页再点，步骤多一层。</li>
+        <li>缺点：频繁切换模块时不如前两种直接。</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <p class="foot-note">你选定一种后，我们再往下细化：每个模块内部的页面布局和交互。</p>
+</body>
+</html>

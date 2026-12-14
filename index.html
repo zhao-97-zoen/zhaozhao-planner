@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的规划</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --line:#e8eaee; --text:#23272f; --muted:#6b7280;
+    --primary:#4f46e5; --primary-soft:#eef2ff; --danger:#dc2626; --ok:#16a34a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--text);}
+  header.topnav{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  .nav-inner{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:4px;padding:0 20px;overflow-x:auto;}
+  .brand{font-weight:700;padding:16px 14px 16px 0;white-space:nowrap;color:var(--text);}
+  .nav-btn{padding:16px 14px;font-size:14px;color:var(--muted);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;}
+  .nav-btn.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;}
+  .nav-spacer{flex:1;}
+  .nav-util{display:flex;gap:8px;padding:10px 0;}
+  .util-btn{font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;}
+  main{max-width:1080px;margin:0 auto;padding:24px 20px 60px;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2.page-title{font-size:20px;margin-bottom:4px;}
+  .page-sub{color:var(--muted);font-size:13px;margin-bottom:18px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;}
+  .card h3{font-size:15px;margin-bottom:12px;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  input[type=text],input[type=number],input[type=date],select,textarea{
+    border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;background:#fff;font-family:inherit;}
+  textarea{width:100%;min-height:70px;resize:vertical;}
+  .btn{background:var(--primary);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  .btn.ghost{background:var(--bg);color:var(--text);border:1px solid var(--line);}
+  .btn.danger{background:#fee2e2;color:var(--danger);}
+  .btn.sm{padding:5px 10px;font-size:12px;}
+  .task-list{display:flex;flex-direction:column;gap:8px;}
+  .task-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;}
+  .task-item.overdue{border-color:#fecaca;background:#fef2f2;}
+  .task-item.done{opacity:.6;}
+  .task-item input[type=checkbox]{width:16px;height:16px;}
+  .task-title{flex:1;font-size:14px;}
+  .task-meta{font-size:12px;color:var(--muted);}
+  .tag{display:inline-block;font-size:11px;background:var(--primary-soft);color:var(--primary);border-radius:6px;padding:2px 8px;}
+  .tag.red{background:#fee2e2;color:var(--danger);}
+  .tag.green{background:#dcfce7;color:var(--ok);}
+  .group-title{font-size:13px;color:var(--muted);margin:14px 0 8px;}
+  .summary-text{white-space:pre-wrap;font-size:14px;line-height:1.7;color:#374151;background:#f9fafb;border-radius:10px;padding:12px;}
+  .summary-custom{margin-top:10px;}
+  .grid-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  @media(max-width:860px){.grid-cards{grid-template-columns:1fr 1fr;}}
+  .stat-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;}
+  .stat-card .sc-label{font-size:12px;color:var(--muted);margin-bottom:6px;}
+  .stat-card .sc-value{font-size:22px;font-weight:700;}
+  .stat-card .sc-sub{font-size:12px;color:var(--muted);margin-top:4px;}
+  .quote-box{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-radius:14px;padding:22px;margin-bottom:16px;}
+  .quote-box .q-text{font-size:18px;line-height:1.6;}
+  .quote-box .q-actions{margin-top:12px;display:flex;gap:8px;}
+  .quote-box .btn{background:rgba(255,255,255,.18);}
+  .empty{color:var(--muted);font-size:13px;padding:14px;text-align:center;}
+  .goal-block{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;}
+  .goal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+  .sub-list{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+  .sub-item{display:flex;align-items:center;gap:10px;font-size:13px;padding:8px 10px;background:#f9fafb;border-radius:8px;}
+  .bar{height:8px;background:#eef0f3;border-radius:6px;overflow:hidden;margin-top:6px;}
+  .bar>i{display:block;height:100%;background:var(--primary);border-radius:6px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;}
+  th{color:var(--muted);font-weight:600;font-size:12px;}
+  .rate-row{display:flex;align-items:center;gap:10px;margin:6px 0;}
+  .rate-row .r-name{width:90px;font-size:13px;}
+  .rate-row .r-bar{flex:1;height:10px;background:#eef0f3;border-radius:6px;overflow:hidden;}
+  .rate-row .r-bar>i{display:block;height:100%;background:var(--primary);}
+  .rate-row .r-val{width:90px;text-align:right;font-size:12px;color:var(--muted);}
+  .stars{color:#f59e0b;letter-spacing:2px;}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:50;}
+  .modal-mask.show{display:flex;}
+  .modal{background:#fff;border-radius:14px;padding:20px;width:420px;max-width:92vw;}
+  .modal h3{margin-bottom:14px;font-size:16px;}
+  .form-field{margin-bottom:12px;}
+  .form-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+  .form-field input,.form-field select,.form-field textarea{width:100%;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;}
+  .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#23272f;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;z-index:60;}
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<header class="topnav">
+  <div class="nav-inner">
+    <span class="brand">我的规划</span>
+    <button class="nav-btn" data-view="home">首页</button>
+    <button class="nav-btn" data-view="today">今日计划</button>
+    <button class="nav-btn" data-view="week">周计划</button>
+    <button class="nav-btn" data-view="month">月计划</button>
+    <button class="nav-btn" data-view="goal">年目标</button>
+    <button class="nav-btn" data-view="media">书单 / 纪录片</button>
+    <button class="nav-btn" data-view="expense">资金支出</button>
+    <span class="nav-spacer"></span>
+    <div class="nav-util">
+      <button class="util-btn" id="btnExport">备份导出</button>
+      <button class="util-btn" id="btnImport">导入恢复</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="view" id="view-home"></section>
+  <section class="view" id="view-today"></section>
+  <section class="view" id="view-week"></section>
+  <section class="view" id="view-month"></section>
+  <section class="view" id="view-goal"></section>
+  <section class="view" id="view-media"></section>
+  <section class="view" id="view-expense"></section>
+</main>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept="application/json" style="display:none">
+
+<script src="app/core.js"></script>
+<script>
+(function(){
+  const C = window.Core;
+  const LS_KEY = 'plan_app_state_v1';
+
+  function lsAdapter(){
+    return {
+      read(k){ try{return localStorage.getItem(k);}catch(e){return null;} },
+      write(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
+    };
+  }
+  const store = C.createStore(lsAdapter());
+  let currentView = 'home';
+  let now = new Date();
+
+  function db(){ return store.get(); }
+  function persist(){ store.persist(); render(); }
+
+  // ---------- 工具 ----------
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 1800);
+  }
+  function statusLabel(s){ return {todo:'未开始','in-progress':'进行中',done:'已完成'}[s]||s; }
+  function statusTag(s){ const map={todo:'', 'in-progress':'tag', done:'tag green'}; return `<span class="tag ${map[s]||''}">${statusLabel(s)}</span>`; }
+
+  // ---------- 路由 ----------
+  function switchView(v){
+    currentView = v;
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.view===v));
+    document.querySelectorAll('.view').forEach(sec=>sec.classList.remove('active'));
+    document.getElementById('view-'+v).classList.add('active');
+    render();
+  }
+  document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
+
+  // ---------- 弹窗 ----------
+  function openModal(title, bodyHtml, onSubmit, submitText){
+    const mask = document.getElementById('modalMask');
+    const box = document.getElementById('modalBox');
+    box.innerHTML = `<h3>${esc(title)}</h3><div class="modal-body">${bodyHtml}</div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="mCancel">取消</button>
+        <button class="btn" id="mOk">${esc(submitText||'保存')}</button>
+      </div>`;
+    mask.classList.add('show');
+    document.getElementById('mCancel').onclick = ()=>mask.classList.remove('show');
+    document.getElementById('mOk').onclick = ()=>{
+      const ok = onSubmit(box);
+      if(ok!==false) mask.classList.remove('show');
+    };
+  }
+  function closeModal(){ document.getElementById('modalMask').classList.remove('show'); }
+
+  // ---------- 渲染入口 ----------
+  function render(){
+    now = new Date();
+    ({home:renderHome, today:renderToday, week:renderWeek, month:renderMonth,
+      goal:renderGoal, media:renderMedia, expense:renderExpense}[currentView])();
+  }
+
+  // ---------- 通用：任务表单 ----------
+  function taskFormFields(cats, preset){
+    preset = preset||{};
+    const opts = cats.map(c=>`<option value="${c.id}" ${preset.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+    return `
+      <div class="form-field"><label>任务内容</label><input type="text" id="fTitle" value="${esc(preset.title||'')}"></div>
+      <div class="form-field"><label>分类</label><select id="fCat"><option value="">未归类</option>${opts}</select></div>
+      <div class="form-field"><label>截止时间</label><input type="datetime-local" id="fDue" value="${esc(preset.dueTime||'')}"></div>`;
+  }
+  function readTaskForm(){
+    return {
+      title: document.getElementById('fTitle').value,
+      categoryId: document.getElementById('fCat').value,
+      dueTime: document.getElementById('fDue').value
+    };
+  }
+
+  // ========== 首页 ==========
+  function renderHome(){
+    const el = document.getElementById('view-home');
+    const d = db();
+    const quote = C.currentQuote(d);
+    const summary = C.homeSummary(d, now);
+    const day = C.taskStats(d, now);
+    const cards = [
+      {label:'年目标进度', value: summary.goal.rate+'%', sub:`完成 ${summary.goal.done}/${summary.goal.total}`, view:'goal'},
+      {label:'本月待办完成率', value: summary.month.rate+'%', sub:`完成 ${summary.month.done}/${summary.month.total}`, view:'month'},
+      {label:'本月支出', value:'¥'+summary.monthExpense.toFixed(2), sub:'本月累计', view:'expense'},
+      {label:'本周重点', value: summary.weekHighlights.length+' 项', sub:'未完成重点', view:'week'},
+      {label:'书单 / 纪录片', value: summary.media.rate+'%', sub:`看完 ${summary.media.done}/${summary.media.total}`, view:'media'},
+      {label:'近期逾期', value: summary.overdue.length+' 项', sub:'需尽快处理', view:'today'}
+    ];
+    el.innerHTML = `
+      <div class="quote-box">
+        <div class="q-text">“${esc(quote)}”</div>
+        <div class="q-actions">
+          <button class="btn sm" id="qNext">换一句</button>
+          <button class="btn sm" id="qEdit">改成我的话</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>今日计划 <span class="tag">${day.done}/${day.total} 已完成 · ${day.rate}%</span></h3>
+        <div class="task-list">${todayTaskHtml(d)||'<div class="empty">今天还没有任务，去「今日计划」添加吧。</div>'}</div>
+      </div>
+      <div class="grid-cards">
+        ${cards.map(c=>`
+          <div class="stat-card" data-view="${c.view}">
+            <div class="sc-label">${c.label}</div>
+            <div class="sc-value">${c.value}</div>
+            <div class="sc-sub">${c.sub}</div>
+          </div>`).join('')}
+      </div>`;
+    el.querySelectorAll('.stat-card').forEach(c=>c.onclick=()=>switchView(c.dataset.view));
+    document.getElementById('qNext').onclick = ()=>{
+      d.quotes.current = C.randomQuote(C.currentQuote(d));
+      d.quotes.custom = '';
+      persist();
+    };
+    document.getElementById('qEdit').onclick = ()=>{
+      openModal('编辑励志语', `<div class="form-field"><label>我的励志语</label><input type="text" id="fQuote" value="${esc(quote)}"></div>`, ()=>{
+        C.setCustomQuote(d, document.getElementById('fQuote').value); persist(); return true;
+      }, '保存');
+    };
+    bindTodayChecks(el);
+  }
+
+  function todayTaskHtml(d){
+    const groups = C.groupTasksByCategory(d);
+    if(groups.length===0) return '';
+    return groups.map(g=>`
+      <div class="group-title">${esc(g.category.name)}</div>
+      ${g.items.map(t=>taskItemHtml(t)).join('')}`).join('');
+  }
+  function taskItemHtml(t){
+    return `<div class="task-item ${t.done?'done':''} ${t.overdue?'overdue':''}" data-id="${t.id}">
+      <input type="checkbox" class="t-check" ${t.done?'checked':''}>
+      <span class="task-title">${esc(t.title)}</span>
+      ${t.overdue?'<span class="tag red">逾期</span>':''}
+      <span class="task-meta">${esc(t.dueTime?t.dueTime.replace('T',' '):'无截止时间')}</span>
+      <button class="btn ghost sm t-edit">编辑</button>
+      <button class="btn danger sm t-del">删除</button>
+    </div>`;
+  }
+  function bindTodayChecks(scope){
+    scope.querySelectorAll('.t-check').forEach(c=>c.onchange=()=>{
+      const id = c.closest('.task-item').dataset.id;
+      C.updateTask(db(), id, {done: c.checked}); persist();
+    });
+    scope.querySelectorAll('.t-edit').forEach(b=>b.onclick=()=>{
+      const id = b.closest('.task-item').dataset.id;
+      const t = db().tasks.find(x=>x.id===id);
+      openModal('编辑任务', taskFormFields(db().categories, t), ()=>{
+        const v = readTaskForm(); C.updateTask(db(), id, v); persist(); return true;
+      });
+    });
+    scope.querySelectorAll('.t-del').forEach(b=>b.onclick=()=>{
+      const id = b.closest('.task-item').dataset.id;
+      if(confirm('确定删除这条任务？')){ C.removeTask(db(), id); persist(); }
+    });
+  }
+
+  // ========== 今日计划 ==========
+  function renderToday(){
+    const el = document.getElementById('view-today');
+    const d = db();
+    const s = C.taskStats(d, now);
+    el.innerHTML = `
+      <h2 class="page-title">今日计划</h2>
+      <p class="page-sub">按分类分组追踪今天的任务，逾期会标红提醒。</p>
+      <div class="row" style="margin-bottom:16px;">
+        <button class="btn" id="tAdd">＋ 新增任务</button>
+        <button class="btn ghost" id="tCat">管理分类</button>
+        <span class="tag">完成 ${s.done}/${s.total} · ${s.rate}%</span>
+        ${s.overdue?`<span class="tag red">逾期 ${s.overdue}</span>`:''}
+      </div>
+      <div class="card">${todayTaskHtml(d)||'<div class="empty">暂无任务。</div>'}</div>`;
+    document.getElementById('tAdd').onclick = ()=>{
+      openModal('新增任务', taskFormFields(d.categories), ()=>{
+        const v = readTaskForm();
+        try{ C.addTask(db(), v); persist(); return true; }catch(e){ toast(e.message); return false; }
+      });
+    };
+    document.getElementById('tCat').onclick = ()=>renderCategoryManager();
+    bindTodayChecks(el);
+  }
+
+  // ========== 分类管理 ==========
+  function renderCategoryManager(){
+    const d = db();
+    const body = `
+      <div class="task-list">
+        ${d.categories.map(c=>`
+          <div class="task-item" data-id="${c.id}">
+            <span class="task-title">${esc(c.name)}</span>
+            <button class="btn ghost sm c-rename">改名</button>
+            <button class="btn danger sm c-del">删除</button>
+          </div>`).join('')}
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <input type="text" id="newCat" placeholder="新分类名称">
+        <button class="btn sm" id="newCatAdd">添加</button>
+      </div>`;
+    openModal('任务分类', body, null, '关闭');
+    const box = document.getElementById('modalBox');
+    box.querySelectorAll('.c-rename').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id;
+      const name=prompt('分类名称：');
+      if(name){ try{ C.renameCategory(db(), id, name); persist(); closeModal(); renderCategoryManager(); }catch(e){ toast(e.message);} }
+    });
+    box.querySelectorAll('.c-del').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id;
+      if(confirm('删除该分类？其下任务将变为未归类。')){ C.removeCategory(db(), id); persist(); closeModal(); renderCategoryManager(); }
+    });
+    document.getElementById('newCatAdd').onclick=()=>{
+      const v=document.getElementById('newCat').value;
+      try{ C.addCategory(db(), v); persist(); closeModal(); renderCategoryManager(); }catch(e){ toast(e.message); }
+    };
+  }
+
+  // ========== 周计划 ==========
+  function renderWeek(){
+    const el = document.getElementById('view-week');
+    const d = db();
+    const s = C.weekStats(d, now);
+    const list = C.weekTasksOf(d, now);
+    const sum = C.getWeekSummary(d, now);
+    el.innerHTML = `
+      <h2 class="page-title">周计划</h2>
+      <p class="page-sub">本周重点事项，总结自动生成、可手动改写。</p>
+      <div class="row" style="margin-bottom:16px;">
+        <button class="btn" id="wAdd">＋ 新增重点</button>
+        <span class="tag">完成 ${s.done}/${s.total} · ${s.rate}%</span>
+      </div>
+      <div class="card">
+        <div class="task-list">
+          ${list.map(w=>`
+            <div class="task-item" data-id="${w.id}">
+              <span class="task-title">${esc(w.title)}</span>
+              ${w.starred?'<span class="tag">重点</span>':''}
+              ${statusTag(w.status)}
+              <select class="w-status">
+                <option value="todo" ${w.status==='todo'?'selected':''}>未开始</option>
+                <option value="in-progress" ${w.status==='in-progress'?'selected':''}>进行中</option>
+                <option value="done" ${w.status==='done'?'selected':''}>已完成</option>
+              </select>
+              <button class="btn ghost sm w-edit">编辑</button>
+              <button class="btn danger sm w-del">删除</button>
+            </div>`).join('')||'<div class="empty">本周暂无重点事项。</div>'}
+        </div>
+      </div>
+      <div class="card">
+        <h3>周总结 ${sum.saved?'<span class="tag green">已保存个人总结</span>':''}</h3>
+        <div class="summary-text">${esc(sum.autoText)}</div>
+        <div class="summary-custom">
+          <textarea id="wSummary" placeholder="补充或改写本周总结（保存后以此为准）">${esc(sum.customText)}</textarea>
+          <div class="row" style="margin-top:10px;">
+            <button class="btn sm" id="wSumSave">保存个人总结</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('wAdd').onclick=()=>{
+      openModal('新增本周重点', `
+        <div class="form-field"><label>事项内容</label><input type="text" id="wTitle"></div>
+        <div class="form-field"><label>状态</label><select id="wStatus">
+          <option value="todo">未开始</option><option value="in-progress">进行中</option><option value="done">已完成</option>
+        </select></div>
+        <label class="row" style="gap:6px;"><input type="checkbox" id="wStar"> 标记为重点</label>`, ()=>{
+        try{ C.addWeekTask(db(), {title:document.getElementById('wTitle').value, status:document.getElementById('wStatus').value, starred:document.getElementById('wStar').checked}, now); persist(); return true; }
+        catch(e){ toast(e.message); return false; }
+      });
+    };
+    el.querySelectorAll('.w-status').forEach(sel=>sel.onchange=()=>{
+      const id=sel.closest('.task-item').dataset.id; C.updateWeekTask(db(), id, {status:sel.value}); persist();
+    });
+    el.querySelectorAll('.w-edit').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id; const w=d.weekTasks.find(x=>x.id===id);
+      openModal('编辑重点', `
+        <div class="form-field"><label>事项内容</label><input type="text" id="wTitle" value="${esc(w.title)}"></div>
+        <div class="form-field"><label>状态</label><select id="wStatus">
+          <option value="todo" ${w.status==='todo'?'selected':''}>未开始</option>
+          <option value="in-progress" ${w.status==='in-progress'?'selected':''}>进行中</option>
+          <option value="done" ${w.status==='done'?'selected':''}>已完成</option>
+        </select></div>`, ()=>{
+        C.updateWeekTask(db(), id, {title:document.getElementById('wTitle').value, status:document.getElementById('wStatus').value}); persist(); return true;
+      });
+    });
+    el.querySelectorAll('.w-del').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id;
+      if(confirm('删除该重点事项？')){ C.removeWeekTask(db(), id); persist(); }
+    });
+    document.getElementById('wSumSave').onclick=()=>{
+      C.saveWeekSummary(db(), now, document.getElementById('wSummary').value); persist(); toast('周总结已保存');
+    };
+  }
+
+  // ========== 月计划 ==========
+  function renderMonth(){
+    const el = document.getElementById('view-month');
+    const d = db();
+    const s = C.monthTaskStats(d, now);
+    const groups = C.groupMonthTasksByCategory(d, now);
+    const sum = C.getMonthSummary(d, now);
+    el.innerHTML = `
+      <h2 class="page-title">月计划</h2>
+      <p class="page-sub">本月任务按分类分组，可关联年目标子目标。</p>
+      <div class="row" style="margin-bottom:16px;">
+        <button class="btn" id="mAdd">＋ 新增月任务</button>
+        <span class="tag">完成 ${s.done}/${s.total} · ${s.rate}%</span>
+        ${s.overdue?`<span class="tag red">逾期 ${s.overdue}</span>`:''}
+      </div>
+      <div class="card">
+        ${groups.map(g=>`
+          <div class="group-title">${esc(g.category.name)}</div>
+          <div class="task-list" style="margin-bottom:10px;">
+            ${g.items.map(t=>monthTaskHtml(t)).join('')}
+          </div>`).join('')||'<div class="empty">本月暂无任务。</div>'}
+      </div>
+      <div class="card">
+        <h3>月总结 ${sum.saved?'<span class="tag green">已保存个人总结</span>':''}</h3>
+        <div class="summary-text">${esc(sum.autoText)}</div>
+        <div class="summary-custom">
+          <textarea id="mSummary" placeholder="补充或改写本月总结（保存后以此为准）">${esc(sum.customText)}</textarea>
+          <div class="row" style="margin-top:10px;"><button class="btn sm" id="mSumSave">保存个人总结</button></div>
+        </div>
+      </div>`;
+    document.getElementById('mAdd').onclick=()=>{
+      openModal('新增月任务', monthTaskFormFields(d, {}), ()=>{
+        const v=readMonthForm();
+        try{ C.addMonthTask(db(), v, now); persist(); return true; }catch(e){ toast(e.message); return false; }
+      });
+    };
+    bindMonthTasks(el);
+    document.getElementById('mSumSave').onclick=()=>{
+      C.saveMonthSummary(db(), now, document.getElementById('mSummary').value); persist(); toast('月总结已保存');
+    };
+  }
+  function monthTaskHtml(t){
+    return `<div class="task-item ${t.done?'done':''} ${t.overdue?'overdue':''}" data-id="${t.id}">
+      <input type="checkbox" class="mt-check" ${t.done?'checked':''}>
+      <span class="task-title">${esc(t.title)}</span>
+      ${t.overdue?'<span class="tag red">逾期</span>':''}
+      <span class="task-meta">${esc(t.dueTime?t.dueTime.replace('T',' '):'')}</span>
+      <button class="btn ghost sm mt-edit">编辑</button>
+      <button class="btn danger sm mt-del">删除</button>
+    </div>`;
+  }
+  function monthTaskFormFields(d, preset){
+    const opts=d.categories.map(c=>`<option value="${c.id}" ${preset.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+    const subOpts = d.goals.flatMap(g=>g.subs.map(s=>`<option value="${s.id}" ${preset.goalSubId===s.id?'selected':''}>${esc(g.title)} / ${esc(s.title)}</option>`)).join('');
+    return `
+      <div class="form-field"><label>任务内容</label><input type="text" id="fTitle" value="${esc(preset.title||'')}"></div>
+      <div class="form-field"><label>分类</label><select id="fCat"><option value="">未归类</option>${opts}</select></div>
+      <div class="form-field"><label>截止时间</label><input type="datetime-local" id="fDue" value="${esc(preset.dueTime||'')}"></div>
+      <div class="form-field"><label>关联年目标子目标（可选）</label><select id="fSub"><option value="">不关联</option>${subOpts}</select></div>`;
+  }
+  function readMonthForm(){
+    return { title:document.getElementById('fTitle').value, categoryId:document.getElementById('fCat').value,
+      dueTime:document.getElementById('fDue').value, goalSubId:document.getElementById('fSub').value };
+  }
+  function bindMonthTasks(scope){
+    scope.querySelectorAll('.mt-check').forEach(c=>c.onchange=()=>{
+      const id=c.closest('.task-item').dataset.id; C.updateMonthTask(db(), id, {done:c.checked}, now); persist();
+    });
+    scope.querySelectorAll('.mt-edit').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id; const t=db().monthTasks.find(x=>x.id===id);
+      openModal('编辑月任务', monthTaskFormFields(db(), t), ()=>{
+        C.updateMonthTask(db(), id, readMonthForm(), now); persist(); return true;
+      });
+    });
+    scope.querySelectorAll('.mt-del').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id;
+      if(confirm('删除该月任务？')){ C.removeMonthTask(db(), id); persist(); }
+    });
+  }
+
+  // ========== 年目标 ==========
+  function renderGoal(){
+    const el = document.getElementById('view-goal');
+    const d = db();
+    const detail = C.goalProgressDetail(d);
+    const sum = C.getYearSummary(d, now);
+    el.innerHTML = `
+      <h2 class="page-title">年目标</h2>
+      <p class="page-sub">大目标拆分子目标，可细分到月计划，进度自动汇总。</p>
+      <div class="row" style="margin-bottom:16px;"><button class="btn" id="gAdd">＋ 新增大目标</button></div>
+      <div class="card">
+        ${detail.length?detail.map(x=>goalHtml(x)).join(''):'<div class="empty">还没有年度目标。</div>'}
+      </div>
+      <div class="card">
+        <h3>年总结 ${sum.saved?'<span class="tag green">已保存个人总结</span>':''}</h3>
+        <div class="summary-text">${esc(sum.autoText)}</div>
+        <div class="summary-custom">
+          <textarea id="ySummary" placeholder="补充或改写年度总结（保存后以此为准）">${esc(sum.customText)}</textarea>
+          <div class="row" style="margin-top:10px;"><button class="btn sm" id="ySumSave">保存个人总结</button></div>
+        </div>
+      </div>`;
+    document.getElementById('gAdd').onclick=()=>{
+      openModal('新增大目标', `
+        <div class="form-field"><label>目标内容</label><input type="text" id="gTitle"></div>
+        <div class="form-field"><label>完成标准</label><input type="text" id="gCriteria"></div>
+        <div class="form-field"><label>截止时间</label><input type="date" id="gDeadline"></div>`, ()=>{
+        try{ C.addGoal(db(), {title:document.getElementById('gTitle').value, criteria:document.getElementById('gCriteria').value, deadline:document.getElementById('gDeadline').value}); persist(); return true; }
+        catch(e){ toast(e.message); return false; }
+      });
+    };
+    el.querySelectorAll('.g-edit').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.goal-block').dataset.id; const g=d.goals.find(x=>x.id===id);
+      openModal('编辑大目标', `
+        <div class="form-field"><label>目标内容</label><input type="text" id="gTitle" value="${esc(g.title)}"></div>
+        <div class="form-field"><label>完成标准</label><input type="text" id="gCriteria" value="${esc(g.criteria)}"></div>
+        <div class="form-field"><label>截止时间</label><input type="date" id="gDeadline" value="${esc(g.deadline)}"></div>`, ()=>{
+        C.updateGoal(db(), id, {title:document.getElementById('gTitle').value, criteria:document.getElementById('gCriteria').value, deadline:document.getElementById('gDeadline').value}); persist(); return true;
+      });
+    });
+    el.querySelectorAll('.g-del').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.goal-block').dataset.id;
+      if(confirm('删除该目标及其子目标？关联月任务将解除绑定。')){ C.removeGoal(db(), id); persist(); }
+    });
+    el.querySelectorAll('.g-add-sub').forEach(b=>b.onclick=()=>{
+      const gid=b.closest('.goal-block').dataset.id;
+      const mtOpts=d.monthTasks.map(t=>`<option value="${t.id}">${esc(t.title)}</option>`).join('');
+      openModal('新增子目标', `
+        <div class="form-field"><label>子目标内容</label><input type="text" id="sTitle"></div>
+        <div class="form-field"><label>细分到月任务（可选）</label><select id="sMt"><option value="">不关联</option>${mtOpts}</select></div>`, ()=>{
+        const mtId=document.getElementById('sMt').value;
+        const sub=C.addSubGoal(db(), gid, {title:document.getElementById('sTitle').value});
+        if(mtId){ C.linkSubToMonthTask(db(), gid, sub.id, mtId); }
+        persist(); return true;
+      });
+    });
+    el.querySelectorAll('.sub-del').forEach(b=>b.onclick=()=>{
+      const block=b.closest('.goal-block'); const gid=block.dataset.id; const sid=b.closest('.sub-item').dataset.id;
+      if(confirm('删除该子目标？')){ C.removeSubGoal(db(), gid, sid); persist(); }
+    });
+    document.getElementById('ySumSave').onclick=()=>{
+      C.saveYearSummary(db(), now, document.getElementById('ySummary').value); persist(); toast('年总结已保存');
+    };
+  }
+  function goalHtml(x){
+    const g=x.goal;
+    return `<div class="goal-block" data-id="${g.id}">
+      <div class="goal-head">
+        <div>
+          <div style="font-weight:600;">${esc(g.title)} ${statusTag(g.status)}</div>
+          ${g.criteria?`<div class="task-meta">标准：${esc(g.criteria)}</div>`:''}
+          ${g.deadline?`<div class="task-meta">截止：${esc(g.deadline)}</div>`:''}
+        </div>
+        <div class="row">
+          <button class="btn ghost sm g-edit">编辑</button>
+          <button class="btn ghost sm g-add-sub">＋ 子目标</button>
+          <button class="btn danger sm g-del">删除</button>
+        </div>
+      </div>
+      <div class="bar"><i style="width:${x.rate}%"></i></div>
+      <div class="task-meta" style="margin-top:4px;">进度 ${x.done}/${x.total} · ${x.rate}%</div>
+      <div class="sub-list">
+        ${g.subs.map(s=>`
+          <div class="sub-item" data-id="${s.id}">
+            <span class="task-title">${esc(s.title)}</span>
+            ${statusTag(s.status)}
+            <button class="btn danger sm sub-del">删除</button>
+          </div>`).join('')||'<div class="empty">暂无子目标。</div>'}
+      </div>
+    </div>`;
+  }
+
+  // ========== 书单 / 纪录片 ==========
+  function renderMedia(){
+    const el = document.getElementById('view-media');
+    const d = db();
+    const books=C.mediaByType(d,'book'), docs=C.mediaByType(d,'doc');
+    el.innerHTML=`
+      <h2 class="page-title">书单 / 纪录片</h2>
+      <p class="page-sub">记录要读的书、要看的纪录片，可评分与写短评。</p>
+      <div class="row" style="margin-bottom:16px;"><button class="btn" id="mdAdd">＋ 新增记录</button></div>
+      <div class="card">
+        <h3>书籍（${books.length}）</h3>
+        ${mediaTable(books)}
+      </div>
+      <div class="card">
+        <h3>纪录片（${docs.length}）</h3>
+        ${mediaTable(docs)}
+      </div>`;
+    document.getElementById('mdAdd').onclick=()=>{
+      openMediaModal(d, null);
+    };
+    el.querySelectorAll('.md-edit').forEach(b=>b.onclick=()=>{
+      const id=b.closest('tr').dataset.id; openMediaModal(d, d.media.find(x=>x.id===id));
+    });
+    el.querySelectorAll('.md-del').forEach(b=>b.onclick=()=>{
+      const id=b.closest('tr').dataset.id;
+      if(confirm('删除该记录？')){ C.removeMedia(db(), id); persist(); }
+    });
+  }
+  function mediaTable(list){
+    if(!list.length) return '<div class="empty">暂无记录。</div>';
+    return `<table><thead><tr><th>标题</th><th>状态</th><th>评分</th><th>短评</th><th>操作</th></tr></thead>
+      <tbody>${list.map(m=>`
+        <tr data-id="${m.id}">
+          <td>${esc(m.title)}</td>
+          <td>${statusTag(m.status)}</td>
+          <td class="stars">${'★'.repeat(m.rating)}${'☆'.repeat(5-m.rating)}</td>
+          <td>${esc(m.review||'—')}</td>
+          <td><button class="btn ghost sm md-edit">编辑</button> <button class="btn danger sm md-del">删除</button></td>
+        </tr>`).join('')}</tbody></table>`;
+  }
+  function openMediaModal(d, preset){
+    const p=preset||{};
+    openModal(preset?'编辑记录':'新增记录', `
+      <div class="form-field"><label>标题</label><input type="text" id="mdTitle" value="${esc(p.title||'')}"></div>
+      <div class="form-field"><label>类型</label><select id="mdType">
+        <option value="book" ${p.type==='book'?'selected':''}>书</option>
+        <option value="doc" ${p.type==='doc'?'selected':''}>纪录片</option>
+      </select></div>
+      <div class="form-field"><label>计划时间</label><input type="date" id="mdDate" value="${esc(p.planDate||'')}"></div>
+      <div class="form-field"><label>状态</label><select id="mdStatus">
+        <option value="todo" ${p.status==='todo'?'selected':''}>未开始</option>
+        <option value="in-progress" ${p.status==='in-progress'?'selected':''}>进行中</option>
+        <option value="done" ${p.status==='done'?'selected':''}>已看完</option>
+      </select></div>
+      <div class="form-field"><label>评分（0-5）</label><input type="number" id="mdRating" min="0" max="5" step="1" value="${p.rating||0}"></div>
+      <div class="form-field"><label>短评</label><textarea id="mdReview">${esc(p.review||'')}</textarea></div>`, ()=>{
+      const v={title:document.getElementById('mdTitle').value, type:document.getElementById('mdType').value,
+        planDate:document.getElementById('mdDate').value, status:document.getElementById('mdStatus').value,
+        rating:Number(document.getElementById('mdRating').value), review:document.getElementById('mdReview').value};
+      try{
+        if(preset) C.updateMedia(db(), preset.id, v); else C.addMedia(db(), v);
+        persist(); return true;
+      }catch(e){ toast(e.message); return false; }
+    });
+  }
+
+  // ========== 资金支出 ==========
+  function renderExpense(){
+    const el = document.getElementById('view-expense');
+    const d = db();
+    const stat = C.expenseByMonth(d, now);
+    const list = d.expenses.filter(e=>C.monthKeyOf(e.date)===C.monthKey(now)).slice().reverse();
+    const catName = id=>{ const c=d.expenseCategories.find(x=>x.id===id); return c?c.name:(id?'未知':'未归类'); };
+    el.innerHTML=`
+      <h2 class="page-title">资金支出</h2>
+      <p class="page-sub">记录每笔支出，按板块统计金额与占比。</p>
+      <div class="row" style="margin-bottom:16px;">
+        <button class="btn" id="eAdd">＋ 记一笔</button>
+        <button class="btn ghost" id="eCat">管理板块</button>
+        <span class="tag">本月合计 ¥${stat.total.toFixed(2)}</span>
+      </div>
+      <div class="card">
+        <h3>本月板块占比</h3>
+        ${stat.byCategory.length?stat.byCategory.map(c=>`
+          <div class="rate-row">
+            <span class="r-name">${esc(c.name)}</span>
+            <span class="r-bar"><i style="width:${c.percent}%"></i></span>
+            <span class="r-val">¥${c.amount.toFixed(2)} · ${c.percent}%</span>
+          </div>`).join(''):'<div class="empty">本月还没有支出。</div>'}
+      </div>
+      <div class="card">
+        <h3>本月明细</h3>
+        <table><thead><tr><th>日期</th><th>板块</th><th>金额</th><th>备注</th><th>操作</th></tr></thead>
+        <tbody>${list.map(e=>`
+          <tr data-id="${e.id}">
+            <td>${esc(e.date)}</td><td>${esc(catName(e.categoryId))}</td>
+            <td>¥${Number(e.amount).toFixed(2)}</td><td>${esc(e.note||'—')}</td>
+            <td><button class="btn ghost sm e-edit">编辑</button> <button class="btn danger sm e-del">删除</button></td>
+          </tr>`).join('')||'<tr><td colspan="5" class="empty">暂无明细。</td></tr>'}</tbody></table>
+      </div>`;
+    document.getElementById('eAdd').onclick=()=>openExpenseModal(d, null);
+    document.getElementById('eCat').onclick=renderExpenseCatManager;
+    el.querySelectorAll('.e-edit').forEach(b=>b.onclick=()=>{
+      const id=b.closest('tr').dataset.id; openExpenseModal(d, d.expenses.find(x=>x.id===id));
+    });
+    el.querySelectorAll('.e-del').forEach(b=>b.onclick=()=>{
+      const id=b.closest('tr').dataset.id;
+      if(confirm('删除该笔支出？')){ C.removeExpense(db(), id); persist(); }
+    });
+  }
+  function openExpenseModal(d, preset){
+    const p=preset||{};
+    const opts=d.expenseCategories.map(c=>`<option value="${c.id}" ${p.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+    openModal(preset?'编辑支出':'记一笔', `
+      <div class="form-field"><label>金额</label><input type="number" id="eAmount" min="0" step="0.01" value="${p.amount||''}"></div>
+      <div class="form-field"><label>日期</label><input type="date" id="eDate" value="${esc(p.date||C.dayKey(new Date()))}"></div>
+      <div class="form-field"><label>板块</label><select id="eCat"><option value="">未归类</option>${opts}</select></div>
+      <div class="form-field"><label>备注</label><input type="text" id="eNote" value="${esc(p.note||'')}"></div>`, ()=>{
+      const v={amount:document.getElementById('eAmount').value, date:document.getElementById('eDate').value,
+        categoryId:document.getElementById('eCat').value, note:document.getElementById('eNote').value};
+      try{
+        if(preset) C.updateExpense(db(), preset.id, v); else C.addExpense(db(), v);
+        persist(); return true;
+      }catch(e){ toast(e.message); return false; }
+    });
+  }
+  function renderExpenseCatManager(){
+    const d=db();
+    const body=`
+      <div class="task-list">
+        ${d.expenseCategories.map(c=>`
+          <div class="task-item" data-id="${c.id}">
+            <span class="task-title">${esc(c.name)}</span>
+            <button class="btn ghost sm ec-rename">改名</button>
+            <button class="btn danger sm ec-del">删除</button>
+          </div>`).join('')}
+      </div>
+      <div class="row" style="margin-top:12px;"><input type="text" id="newEcat" placeholder="新板块名称"><button class="btn sm" id="newEcatAdd">添加</button></div>`;
+    openModal('支出板块', body, null, '关闭');
+    const box=document.getElementById('modalBox');
+    box.querySelectorAll('.ec-rename').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id; const name=prompt('板块名称：');
+      if(name){ try{ C.renameExpenseCategory(db(), id, name); persist(); closeModal(); renderExpenseCatManager(); }catch(e){ toast(e.message);} }
+    });
+    box.querySelectorAll('.ec-del').forEach(b=>b.onclick=()=>{
+      const id=b.closest('.task-item').dataset.id;
+      if(confirm('删除该板块？其下支出将变为未归类。')){ C.removeExpenseCategory(db(), id); persist(); closeModal(); renderExpenseCatManager(); }
+    });
+    document.getElementById('newEcatAdd').onclick=()=>{
+      const v=document.getElementById('newEcat').value;
+      try{ C.addExpenseCategory(db(), v); persist(); closeModal(); renderExpenseCatManager(); }catch(e){ toast(e.message); }
+    };
+  }
+
+  // ---------- 备份 / 恢复 ----------
+  document.getElementById('btnExport').onclick=()=>{
+    const blob=new Blob([store.exportJSON()], {type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='规划备份_'+C.dayKey(new Date())+'.json';
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+  document.getElementById('btnImport').onclick=()=>document.getElementById('fileInput').click();
+  document.getElementById('fileInput').onchange=e=>{
+    const file=e.target.files[0]; if(!file) return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      if(confirm('导入将覆盖当前本机数据，确定继续？')){
+        const res=store.importJSON(String(reader.result));
+        if(res.ok){ persist(); toast('数据已恢复'); } else { toast('导入失败：'+res.error); }
+      }
+    };
+    reader.readAsText(file);
+    e.target.value='';
+  };
+
+  // 启动
+  switchView('home');
+})();
+</script>
+</body>
+</html>
