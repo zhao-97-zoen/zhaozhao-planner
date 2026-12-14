@@ -14,6 +14,7 @@ require('./category.test.js');
 require('./pie.test.js');
 require('./media-type.test.js');
 require('./expense-cat.test.js');
+require('./review.test.js');
 require('./visual-glass.test.js');
 require('./background.test.js');
 require('./runner.js').summary(true);

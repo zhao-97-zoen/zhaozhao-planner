@@ -230,6 +230,24 @@
   .legend-row .l-name{flex:1;}
   .legend-row .l-val{font-size:12px;color:var(--muted);}
   .stars{color:#ff9f0a;letter-spacing:2px;}
+  /* ---------- 总结概览时间轴 ---------- */
+  .timeline{position:relative;display:flex;flex-direction:column;gap:18px;}
+  .tl-item{position:relative;padding-left:26px;}
+  .tl-item::before{content:"";position:absolute;left:7px;top:8px;bottom:-18px;width:2px;background:var(--line);}
+  .tl-item:last-child::before{display:none;}
+  .tl-dot{position:absolute;left:2px;top:11px;width:12px;height:12px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);}
+  .tl-card{margin:0;}
+  .tl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+  .tl-date{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .tl-day{font-weight:600;font-size:15px;}
+  .tl-week{color:var(--muted);font-size:12px;}
+  .tl-head-right{display:flex;align-items:center;gap:8px;}
+  .rl-items{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
+  .rl-item{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--glass-sub);border:1px solid var(--line);border-radius:11px;}
+  .rl-item.done .rl-title{text-decoration:line-through;color:var(--muted);}
+  .rl-title{flex:1;font-size:13px;}
+  .rl-check input{accent-color:var(--primary);}
+  .rl-auto{margin:8px 0;}
   /* ---------- 弹窗 ---------- */
   .modal-mask{position:fixed;inset:0;background:var(--mask);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;}
   .modal-mask.show{display:flex;animation:viewIn .18s ease;}
@@ -291,6 +309,7 @@
     <button class="nav-btn" data-view="goal">年目标</button>
     <button class="nav-btn" data-view="media">影音阅读</button>
     <button class="nav-btn" data-view="expense">资金支出</button>
+    <button class="nav-btn" data-view="review">总结概览</button>
     <span class="nav-spacer"></span>
     <div class="nav-util">
       <button class="util-btn" id="btnBg" title="更换背景">🖼 背景</button>
@@ -309,6 +328,7 @@
   <section class="view" id="view-goal"></section>
   <section class="view" id="view-media"></section>
   <section class="view" id="view-expense"></section>
+  <section class="view" id="view-review"></section>
 </main>
 
 <div class="modal-mask" id="modalMask">
@@ -411,7 +431,8 @@ function defaultState() {
       week: {},   // weekKey -> { autoText, customText, saved }
       month: {},  // monthKey -> { autoText, customText, saved }
       year: {}    // year -> { autoText, customText, saved }
-    }
+    },
+    dayLogs: {}   // dayKey -> { items:[{id,title,done}], note, saved }
   };
 }
 
@@ -1243,6 +1264,103 @@ function saveYearSummary(db, now, customText) {
   return db.summaries.year[year];
 }
 
+// ---------- 每日概览（时间轴复盘） ----------
+function ensureDayLog(db, dayKey) {
+  if (!db.dayLogs) db.dayLogs = {};
+  if (!db.dayLogs[dayKey]) db.dayLogs[dayKey] = { items: [], note: '', saved: false };
+  return db.dayLogs[dayKey];
+}
+
+function addDayItem(db, dayKey, title) {
+  const t = String(title || '').trim();
+  if (!t) throw new Error('事项内容不能为空');
+  const log = ensureDayLog(db, dayKey);
+  const item = { id: uid('ditem'), title: t, done: false };
+  log.items.push(item);
+  return item;
+}
+
+function toggleDayItem(db, dayKey, itemId) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return null;
+  const it = log.items.find(x => x.id === itemId);
+  if (!it) return null;
+  it.done = !it.done;
+  return it;
+}
+
+function removeDayItem(db, dayKey, itemId) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return false;
+  const before = log.items.length;
+  log.items = log.items.filter(x => x.id !== itemId);
+  return log.items.length < before;
+}
+
+function saveDayNote(db, dayKey, note) {
+  const log = ensureDayLog(db, dayKey);
+  log.note = String(note || '').trim();
+  log.saved = true;
+  return log;
+}
+
+function weekdayOf(dayKey) {
+  const d = new Date(dayKey + 'T00:00:00');
+  if (isNaN(d.getTime())) return '';
+  return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+}
+
+function relDayLabel(dk, now) {
+  now = now || new Date();
+  const today = dayKey(now);
+  if (dk === today) return '今天';
+  const one = 86400000;
+  const da = new Date(dk + 'T00:00:00').getTime();
+  const tb = new Date(today + 'T00:00:00').getTime();
+  const diff = Math.round((tb - da) / one);
+  if (diff === 1) return '昨天';
+  if (diff === 2) return '前天';
+  return '';
+}
+
+function buildDayAutoText(entry) {
+  const parts = [];
+  if (entry.total > 0) parts.push(`记录 ${entry.total} 项，完成 ${entry.done} 项`);
+  if (entry.expenseTotal > 0) parts.push(`当日支出 ¥${entry.expenseTotal.toFixed(2)}`);
+  return parts.length ? parts.join('；') + '。' : '这一天还没有记录，补记一点吧。';
+}
+
+// 时间轴聚合：合并日日志与当日有支出的日期，按日期倒序（新的在前）
+function dayReview(db, now) {
+  now = now || new Date();
+  if (!db.dayLogs) db.dayLogs = {};
+  const keys = new Set(Object.keys(db.dayLogs));
+  (db.expenses || []).forEach(e => { if (e.date) keys.add(e.date); });
+  const entries = Array.from(keys).map(dk => {
+    const log = db.dayLogs[dk] || { items: [], note: '', saved: false };
+    const items = (log.items || []).map(x => ({ id: x.id, title: x.title, done: !!x.done }));
+    const done = items.filter(x => x.done).length;
+    const expenseTotal = (db.expenses || [])
+      .filter(e => e.date === dk)
+      .reduce((s, e) => s + Number(e.amount || 0), 0);
+    const entry = {
+      dayKey: dk,
+      weekday: weekdayOf(dk),
+      rel: relDayLabel(dk, now),
+      items,
+      total: items.length,
+      done,
+      expenseTotal: Math.round(expenseTotal * 100) / 100,
+      note: log.note || '',
+      saved: !!log.saved
+    };
+    entry.autoText = buildDayAutoText(entry);
+    return entry;
+  });
+  entries.sort((a, b) => (a.dayKey < b.dayKey ? 1 : a.dayKey > b.dayKey ? -1 : 0));
+  return entries;
+}
+
 // ---------- 资金支出 ----------
 // 解析一笔支出所属板块：先按 id，id 悬空时按记录里留存的名称兜底；找不到返回 null
 function resolveExpenseCategory(db, expense) {
@@ -1494,6 +1612,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
+  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, saveDayNote, dayReview, weekdayOf, relDayLabel,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
@@ -1723,7 +1842,7 @@ if (typeof module !== 'undefined' && module.exports) {
   function render(){
     now = new Date();
     ({home:renderHome, today:renderToday, week:renderWeek, month:renderMonth,
-      goal:renderGoal, media:renderMedia, expense:renderExpense}[currentView])();
+      goal:renderGoal, media:renderMedia, expense:renderExpense, review:renderReview}[currentView])();
   }
 
   // ---------- 通用：任务表单 ----------
@@ -2330,6 +2449,85 @@ if (typeof module !== 'undefined' && module.exports) {
       const v=document.getElementById('newEcat').value;
       try{ C.addExpenseCategory(db(), v); persist(); closeModal(); renderExpenseCatManager(); }catch(e){ toast(e.message); }
     };
+  }
+
+  // ========== 总结概览（每日时间轴） ==========
+  function reviewEntryHtml(e){
+    const itemsHtml=e.items.map(it=>`
+      <div class="rl-item ${it.done?'done':''}">
+        <label class="rl-check"><input type="checkbox" class="rl-item-toggle" data-id="${it.id}" ${it.done?'checked':''}></label>
+        <span class="rl-title">${esc(it.title)}</span>
+        <button class="btn danger sm rl-item-del" data-id="${it.id}">删除</button>
+      </div>`).join('');
+    const relTag=e.rel?`<span class="tag">${esc(e.rel)}</span>`:'';
+    const expenseTag=e.expenseTotal>0?`<span class="tag">支出 ¥${e.expenseTotal.toFixed(2)}</span>`:'';
+    return `
+    <div class="tl-item" data-day="${e.dayKey}">
+      <div class="tl-dot"></div>
+      <div class="card tl-card">
+        <div class="tl-head">
+          <div class="tl-date">
+            <span class="tl-day">${esc(e.dayKey)}</span>
+            <span class="tl-week">${esc(e.weekday)}</span>
+            ${relTag}
+          </div>
+          <div class="tl-head-right">${expenseTag}<button class="btn ghost sm rl-add-item">＋ 事项</button></div>
+        </div>
+        <div class="rl-items">
+          ${itemsHtml||'<div class="empty" style="padding:8px;">这一天还没有记录事项。</div>'}
+        </div>
+        <div class="summary-text rl-auto">${esc(e.autoText)}</div>
+        <div class="summary-custom">
+          <textarea id="rlNote_${e.dayKey}" placeholder="补充或改写当天小结（保存后以此为准）">${esc(e.note)}</textarea>
+          <div class="row" style="margin-top:8px;"><button class="btn sm rl-note-save">保存个人小结</button></div>
+        </div>
+      </div>
+    </div>`;
+  }
+  function openReviewItemModal(dk){
+    openModal('添加当天事项', `
+      <div class="form-field"><label>事项内容</label><input type="text" id="rItemTitle" placeholder="这一天做了什么？"></div>`, ()=>{
+      try{ C.addDayItem(db(), dk, document.getElementById('rItemTitle').value); persist(); return true; }
+      catch(e){ toast(e.message); return false; }
+    });
+  }
+  function renderReview(){
+    const el=document.getElementById('view-review');
+    const d=db();
+    const entries=C.dayReview(d, now);
+    el.innerHTML=`
+      <h2 class="page-title">总结概览</h2>
+      <p class="page-sub">按时间轴回看每天做了什么，事项可勾选、小结可手动改写。</p>
+      <div class="row" style="margin-bottom:16px;">
+        <button class="btn" id="rAddToday">＋ 记录今天</button>
+        <button class="btn ghost" id="rAddDay">补记某一天</button>
+        <span class="tag">共 ${entries.length} 天</span>
+      </div>
+      ${entries.length?`<div class="timeline">${entries.map(reviewEntryHtml).join('')}</div>`:'<div class="card"><div class="empty">还没有任何每日记录，点「记录今天」开始复盘吧。</div></div>'}`;
+    document.getElementById('rAddToday').onclick=()=>openReviewItemModal(C.dayKey(now));
+    document.getElementById('rAddDay').onclick=()=>{
+      openModal('补记某一天', `
+        <div class="form-field"><label>日期</label><input type="date" id="rDate" value="${C.dayKey(now)}"></div>`, ()=>{
+        const dk=document.getElementById('rDate').value;
+        if(!dk){ toast('请选择日期'); return false; }
+        openReviewItemModal(dk); return true;
+      });
+    };
+    el.querySelectorAll('.rl-item-toggle').forEach(cb=>cb.onchange=()=>{
+      const dk=cb.closest('.tl-item').dataset.day; const id=cb.dataset.id;
+      C.toggleDayItem(db(), dk, id); persist();
+    });
+    el.querySelectorAll('.rl-item-del').forEach(b=>b.onclick=()=>{
+      const dk=b.closest('.tl-item').dataset.day; const id=b.dataset.id;
+      if(confirm('删除这条记录？')){ C.removeDayItem(db(), dk, id); persist(); }
+    });
+    el.querySelectorAll('.rl-add-item').forEach(b=>b.onclick=()=>{
+      const dk=b.closest('.tl-item').dataset.day; openReviewItemModal(dk);
+    });
+    el.querySelectorAll('.rl-note-save').forEach(b=>b.onclick=()=>{
+      const dk=b.closest('.tl-item').dataset.day;
+      C.saveDayNote(db(), dk, document.getElementById('rlNote_'+dk).value); persist(); toast('当日小结已保存');
+    });
   }
 
   // ---------- 备份 / 恢复 ----------

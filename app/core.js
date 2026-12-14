@@ -91,7 +91,8 @@ function defaultState() {
       week: {},   // weekKey -> { autoText, customText, saved }
       month: {},  // monthKey -> { autoText, customText, saved }
       year: {}    // year -> { autoText, customText, saved }
-    }
+    },
+    dayLogs: {}   // dayKey -> { items:[{id,title,done}], note, saved }
   };
 }
 
@@ -923,6 +924,103 @@ function saveYearSummary(db, now, customText) {
   return db.summaries.year[year];
 }
 
+// ---------- 每日概览（时间轴复盘） ----------
+function ensureDayLog(db, dayKey) {
+  if (!db.dayLogs) db.dayLogs = {};
+  if (!db.dayLogs[dayKey]) db.dayLogs[dayKey] = { items: [], note: '', saved: false };
+  return db.dayLogs[dayKey];
+}
+
+function addDayItem(db, dayKey, title) {
+  const t = String(title || '').trim();
+  if (!t) throw new Error('事项内容不能为空');
+  const log = ensureDayLog(db, dayKey);
+  const item = { id: uid('ditem'), title: t, done: false };
+  log.items.push(item);
+  return item;
+}
+
+function toggleDayItem(db, dayKey, itemId) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return null;
+  const it = log.items.find(x => x.id === itemId);
+  if (!it) return null;
+  it.done = !it.done;
+  return it;
+}
+
+function removeDayItem(db, dayKey, itemId) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return false;
+  const before = log.items.length;
+  log.items = log.items.filter(x => x.id !== itemId);
+  return log.items.length < before;
+}
+
+function saveDayNote(db, dayKey, note) {
+  const log = ensureDayLog(db, dayKey);
+  log.note = String(note || '').trim();
+  log.saved = true;
+  return log;
+}
+
+function weekdayOf(dayKey) {
+  const d = new Date(dayKey + 'T00:00:00');
+  if (isNaN(d.getTime())) return '';
+  return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+}
+
+function relDayLabel(dk, now) {
+  now = now || new Date();
+  const today = dayKey(now);
+  if (dk === today) return '今天';
+  const one = 86400000;
+  const da = new Date(dk + 'T00:00:00').getTime();
+  const tb = new Date(today + 'T00:00:00').getTime();
+  const diff = Math.round((tb - da) / one);
+  if (diff === 1) return '昨天';
+  if (diff === 2) return '前天';
+  return '';
+}
+
+function buildDayAutoText(entry) {
+  const parts = [];
+  if (entry.total > 0) parts.push(`记录 ${entry.total} 项，完成 ${entry.done} 项`);
+  if (entry.expenseTotal > 0) parts.push(`当日支出 ¥${entry.expenseTotal.toFixed(2)}`);
+  return parts.length ? parts.join('；') + '。' : '这一天还没有记录，补记一点吧。';
+}
+
+// 时间轴聚合：合并日日志与当日有支出的日期，按日期倒序（新的在前）
+function dayReview(db, now) {
+  now = now || new Date();
+  if (!db.dayLogs) db.dayLogs = {};
+  const keys = new Set(Object.keys(db.dayLogs));
+  (db.expenses || []).forEach(e => { if (e.date) keys.add(e.date); });
+  const entries = Array.from(keys).map(dk => {
+    const log = db.dayLogs[dk] || { items: [], note: '', saved: false };
+    const items = (log.items || []).map(x => ({ id: x.id, title: x.title, done: !!x.done }));
+    const done = items.filter(x => x.done).length;
+    const expenseTotal = (db.expenses || [])
+      .filter(e => e.date === dk)
+      .reduce((s, e) => s + Number(e.amount || 0), 0);
+    const entry = {
+      dayKey: dk,
+      weekday: weekdayOf(dk),
+      rel: relDayLabel(dk, now),
+      items,
+      total: items.length,
+      done,
+      expenseTotal: Math.round(expenseTotal * 100) / 100,
+      note: log.note || '',
+      saved: !!log.saved
+    };
+    entry.autoText = buildDayAutoText(entry);
+    return entry;
+  });
+  entries.sort((a, b) => (a.dayKey < b.dayKey ? 1 : a.dayKey > b.dayKey ? -1 : 0));
+  return entries;
+}
+
 // ---------- 资金支出 ----------
 // 解析一笔支出所属板块：先按 id，id 悬空时按记录里留存的名称兜底；找不到返回 null
 function resolveExpenseCategory(db, expense) {
@@ -1174,6 +1272,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
+  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, saveDayNote, dayReview, weekdayOf, relDayLabel,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,

@@ -59,10 +59,10 @@ runSuite('Liquid Glass 视觉层', [
   {
     name: '导航与各视图结构保持完整',
     fn(){
-      ['home', 'today', 'week', 'month', 'goal', 'media', 'expense'].forEach(v => {
+      ['home', 'today', 'week', 'month', 'goal', 'media', 'expense', 'review'].forEach(v => {
         assert(html.includes('id="view-' + v + '"'), `缺少视图 view-${v}`);
       });
-      assert(html.match(/class="nav-btn"/g).length === 7, '导航按钮数量应为 7');
+      assert(html.match(/class="nav-btn"/g).length === 8, '导航按钮数量应为 8');
     }
   },
   {
