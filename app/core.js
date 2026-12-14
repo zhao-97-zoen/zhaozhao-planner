@@ -1086,6 +1086,37 @@ function polar(angle, r) {
   return { x: r * Math.cos(a), y: r * Math.sin(a) };
 }
 
+// ---------- 背景配置（展示偏好，不进业务数据） ----------
+// 内置精选背景：本地 assets/bg 目录，离线可用
+const BUILTIN_BG = [
+  { id: 'bg01', src: 'assets/bg/bg01.jpg', name: '青山湖泊' },
+  { id: 'bg02', src: 'assets/bg/bg02.jpg', name: '静谧湖面' },
+  { id: 'bg03', src: 'assets/bg/bg03.jpg', name: '高山碧湖' },
+  { id: 'bg04', src: 'assets/bg/bg04.jpg', name: '林麓水色' },
+  { id: 'bg05', src: 'assets/bg/bg05.jpg', name: '秋林倒影' },
+  { id: 'bg06', src: 'assets/bg/bg06.jpg', name: '湖山倒影' }
+];
+
+// 归一化背景配置：{ type: 'gradient'|'image'|'custom', image: string, mask: 0~1 }
+// 非法值回退默认渐变；mask 夹到 0~1；image 为空时回退渐变
+function normalizeBgConfig(input) {
+  const cfg = input && typeof input === 'object' ? input : {};
+  let type = cfg.type === 'image' || cfg.type === 'custom' ? cfg.type : 'gradient';
+  let image = typeof cfg.image === 'string' ? cfg.image : '';
+  if (type !== 'gradient' && !image) type = 'gradient';
+  if (type === 'gradient') image = '';
+  let mask = Number(cfg.mask);
+  if (!isFinite(mask)) mask = 0.55;
+  mask = Math.min(1, Math.max(0, mask));
+  return { type, image, mask };
+}
+
+// 校验一张内置背景 id 是否存在；返回其 src，否则 null
+function builtinBgById(id) {
+  const hit = BUILTIN_BG.find(b => b.id === id);
+  return hit ? hit.src : null;
+}
+
 // 全年 / 指定范围支出总额
 function expenseTotal(db, year) {
   return db.expenses
@@ -1116,7 +1147,8 @@ const Core = {
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
-  pieSlices, pieSlicePath, polar
+  pieSlices, pieSlicePath, polar,
+  BUILTIN_BG, normalizeBgConfig, builtinBgById
 };
 
 if (typeof module !== 'undefined' && module.exports) {

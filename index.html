@@ -34,6 +34,9 @@
     --mask:rgba(28,32,44,.28);
     --toast-bg:rgba(28,32,44,.9);
     --quote-1:#0a84ff; --quote-2:#5e5ce6;
+    --mask-rgb:238,241,246;
+    --bg-image:none;
+    --mask-opacity:.55;
   }
   html.dark{
     --bg:#16181d;
@@ -61,6 +64,7 @@
     --modal-bg:rgba(34,37,45,.82);
     --mask:rgba(0,0,0,.5);
     --toast-bg:rgba(235,238,244,.92);
+    --mask-rgb:18,20,25;
   }
   *{margin:0;padding:0;box-sizing:border-box;}
   body{
@@ -71,6 +75,16 @@
     -webkit-font-smoothing:antialiased;
     min-height:100vh;
     letter-spacing:.01em;
+  }
+  /* 背景图固定层 + 蒙版层（垫底，不遮挡内容） */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-1;
+    background:var(--bg-image) center/cover no-repeat;
+  }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:-1;
+    background:rgba(var(--mask-rgb),var(--mask-opacity));
+    transition:background-color .25s ease;
   }
   /* ---------- 顶部导航（毛玻璃吸顶） ---------- */
   header.topnav{
@@ -229,6 +243,27 @@
   .form-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
   .form-field input,.form-field select,.form-field textarea{width:100%;}
   .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+  /* ---------- 背景选择 ---------- */
+  .bg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 14px;}
+  .bg-opt{
+    position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;cursor:pointer;
+    border:2px solid var(--line);background:var(--glass-sub);
+    transition:border-color .16s ease,transform .14s ease;
+  }
+  .bg-opt:hover{transform:translateY(-2px);}
+  .bg-opt.active{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);}
+  .bg-opt img{width:100%;height:100%;object-fit:cover;display:block;}
+  .bg-opt .bg-grad{width:100%;height:100%;background:var(--bg-gradient);}
+  .bg-opt .bg-name{
+    position:absolute;left:0;right:0;bottom:0;padding:4px 8px;font-size:11px;color:#fff;
+    background:linear-gradient(transparent,rgba(0,0,0,.5));
+  }
+  .bg-opt .bg-none-label{display:flex;align-items:center;justify-content:center;height:100%;font-size:12px;color:var(--muted);}
+  .bg-mask-row{display:flex;align-items:center;gap:12px;margin:6px 0;}
+  .bg-mask-row label{flex:0 0 72px;font-size:12px;color:var(--muted);}
+  .bg-mask-row input[type=range]{flex:1;accent-color:var(--primary);}
+  .bg-mask-val{flex:0 0 44px;text-align:right;font-size:12px;color:var(--muted);}
+  .bg-upload-row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;}
   /* ---------- Toast ---------- */
   .toast{
     position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--toast-bg);color:var(--text);
@@ -255,6 +290,7 @@
     <button class="nav-btn" data-view="expense">资金支出</button>
     <span class="nav-spacer"></span>
     <div class="nav-util">
+      <button class="util-btn" id="btnBg" title="更换背景">🖼 背景</button>
       <button class="util-btn" id="btnTheme" title="切换浅色 / 深色">◐ 主题</button>
       <button class="util-btn" id="btnExport">备份导出</button>
       <button class="util-btn" id="btnImport">导入恢复</button>
@@ -1367,6 +1403,37 @@ function polar(angle, r) {
   return { x: r * Math.cos(a), y: r * Math.sin(a) };
 }
 
+// ---------- 背景配置（展示偏好，不进业务数据） ----------
+// 内置精选背景：本地 assets/bg 目录，离线可用
+const BUILTIN_BG = [
+  { id: 'bg01', src: 'assets/bg/bg01.jpg', name: '青山湖泊' },
+  { id: 'bg02', src: 'assets/bg/bg02.jpg', name: '静谧湖面' },
+  { id: 'bg03', src: 'assets/bg/bg03.jpg', name: '高山碧湖' },
+  { id: 'bg04', src: 'assets/bg/bg04.jpg', name: '林麓水色' },
+  { id: 'bg05', src: 'assets/bg/bg05.jpg', name: '秋林倒影' },
+  { id: 'bg06', src: 'assets/bg/bg06.jpg', name: '湖山倒影' }
+];
+
+// 归一化背景配置：{ type: 'gradient'|'image'|'custom', image: string, mask: 0~1 }
+// 非法值回退默认渐变；mask 夹到 0~1；image 为空时回退渐变
+function normalizeBgConfig(input) {
+  const cfg = input && typeof input === 'object' ? input : {};
+  let type = cfg.type === 'image' || cfg.type === 'custom' ? cfg.type : 'gradient';
+  let image = typeof cfg.image === 'string' ? cfg.image : '';
+  if (type !== 'gradient' && !image) type = 'gradient';
+  if (type === 'gradient') image = '';
+  let mask = Number(cfg.mask);
+  if (!isFinite(mask)) mask = 0.55;
+  mask = Math.min(1, Math.max(0, mask));
+  return { type, image, mask };
+}
+
+// 校验一张内置背景 id 是否存在；返回其 src，否则 null
+function builtinBgById(id) {
+  const hit = BUILTIN_BG.find(b => b.id === id);
+  return hit ? hit.src : null;
+}
+
 // 全年 / 指定范围支出总额
 function expenseTotal(db, year) {
   return db.expenses
@@ -1397,7 +1464,8 @@ const Core = {
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
-  pieSlices, pieSlicePath, polar
+  pieSlices, pieSlicePath, polar,
+  BUILTIN_BG, normalizeBgConfig, builtinBgById
 };
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -1431,6 +1499,118 @@ if (typeof module !== 'undefined' && module.exports) {
     const dark = !document.documentElement.classList.contains('dark');
     applyTheme(dark ? 'dark' : 'light');
     try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch(e){}
+  }
+
+  // ---------- 背景（精选图 / 自定义上传 / 蒙版强度，偏好单独存本地） ----------
+  const BG_KEY = 'plan_app_bg_v1';
+  let bgCfg = C.normalizeBgConfig(loadBgRaw());
+
+  function loadBgRaw(){
+    try { const raw = localStorage.getItem(BG_KEY); return raw ? JSON.parse(raw) : null; }
+    catch(e){ return null; }
+  }
+  function applyBg(){
+    const root = document.documentElement;
+    if (bgCfg.type === 'gradient' || !bgCfg.image) {
+      root.style.setProperty('--bg-image', 'none');
+      root.style.setProperty('--mask-opacity', '0');
+    } else {
+      root.style.setProperty('--bg-image', `url("${bgCfg.image}")`);
+      root.style.setProperty('--mask-opacity', String(bgCfg.mask));
+    }
+  }
+  function saveBg(next){
+    bgCfg = C.normalizeBgConfig(next);
+    try { localStorage.setItem(BG_KEY, JSON.stringify(bgCfg)); } catch(e){}
+    applyBg();
+  }
+  // 压缩上传图片：限制宽 1280，输出 JPEG dataURL，避免撑爆 localStorage
+  function compressImageFile(file, cb){
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1280;
+        let w = img.width, h = img.height;
+        if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#eef1f6';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        cb(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => toast('图片读取失败');
+      img.src = reader.result;
+    };
+    reader.onerror = () => toast('图片读取失败');
+    reader.readAsDataURL(file);
+  }
+
+  function openBgModal(){
+    const builtin = C.BUILTIN_BG;
+    const activeSrc = bgCfg.type === 'gradient' ? '' : bgCfg.image;
+    const optsHtml = builtin.map(b => `
+      <div class="bg-opt ${activeSrc === b.src ? 'active' : ''}" data-bg-src="${esc(b.src)}" data-bg-type="image">
+        <img src="${esc(b.src)}" alt="${esc(b.name)}">
+        <span class="bg-name">${esc(b.name)}</span>
+      </div>`).join('');
+    const bodyHtml = `
+      <div class="form-field">
+        <label>选择背景</label>
+        <div class="bg-grid">
+          <div class="bg-opt ${bgCfg.type === 'gradient' ? 'active' : ''}" data-bg-src="" data-bg-type="gradient">
+            <div class="bg-grad"></div>
+            <span class="bg-name">默认渐变</span>
+          </div>
+          ${optsHtml}
+        </div>
+      </div>
+      <div class="form-field">
+        <div class="bg-mask-row">
+          <label>蒙版强度</label>
+          <input type="range" id="bgMask" min="0" max="100" step="5" value="${Math.round(bgCfg.mask * 100)}">
+          <span class="bg-mask-val" id="bgMaskVal">${Math.round(bgCfg.mask * 100)}%</span>
+        </div>
+      </div>
+      <div class="bg-upload-row">
+        <button class="btn ghost sm" id="bgUploadBtn">上传我的图片</button>
+        <input type="file" id="bgFile" accept="image/*" style="display:none">
+        <button class="btn ghost sm" id="bgReset">恢复默认渐变</button>
+      </div>`;
+    openModal('背景设置', bodyHtml, null, '完成');
+
+    const maskInput = document.getElementById('bgMask');
+    const maskVal = document.getElementById('bgMaskVal');
+    maskInput.oninput = () => {
+      maskVal.textContent = maskInput.value + '%';
+      saveBg({ type: bgCfg.type, image: bgCfg.image, mask: Number(maskInput.value) / 100 });
+    };
+    document.querySelectorAll('.bg-opt').forEach(el => {
+      el.onclick = () => {
+        const type = el.dataset.bgType;
+        const src = el.dataset.bgSrc;
+        saveBg({ type, image: src, mask: bgCfg.mask });
+        document.querySelectorAll('.bg-opt').forEach(x => x.classList.remove('active'));
+        el.classList.add('active');
+      };
+    });
+    const fileInput = document.getElementById('bgFile');
+    document.getElementById('bgUploadBtn').onclick = () => fileInput.click();
+    fileInput.onchange = () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      compressImageFile(file, dataUrl => {
+        saveBg({ type: 'custom', image: dataUrl, mask: bgCfg.mask });
+        toast('已使用上传图片');
+        closeModal();
+      });
+    };
+    document.getElementById('bgReset').onclick = () => {
+      saveBg({ type: 'gradient', image: '', mask: 0.55 });
+      closeModal();
+    };
   }
 
   function lsAdapter(){
@@ -1467,6 +1647,8 @@ if (typeof module !== 'undefined' && module.exports) {
   document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
   const btnTheme = document.getElementById('btnTheme');
   if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
+  const btnBg = document.getElementById('btnBg');
+  if (btnBg) btnBg.addEventListener('click', openBgModal);
 
   // ---------- 弹窗 ----------
   function openModal(title, bodyHtml, onSubmit, submitText){
@@ -1480,7 +1662,7 @@ if (typeof module !== 'undefined' && module.exports) {
     mask.classList.add('show');
     document.getElementById('mCancel').onclick = ()=>mask.classList.remove('show');
     document.getElementById('mOk').onclick = ()=>{
-      const ok = onSubmit(box);
+      const ok = typeof onSubmit === 'function' ? onSubmit(box) : true;
       if(ok!==false) mask.classList.remove('show');
     };
   }
@@ -2120,6 +2302,7 @@ if (typeof module !== 'undefined' && module.exports) {
   // 启动：若核心层尚未就绪，等待其挂载后再初始化
   function boot(){
     initTheme();
+    applyBg();
     if (window.Core) { switchView('home'); return; }
     setTimeout(boot, 30);
   }
