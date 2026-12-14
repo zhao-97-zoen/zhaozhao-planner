@@ -69,7 +69,11 @@ function defaultState() {
     weekTasks: [],      // 周重点
     monthTasks: [],     // 月任务
     goals: [],          // 年目标（含子目标）
-    media: [],          // 书单 / 纪录片
+    media: [],          // 影音阅读记录
+    mediaTypes: [
+      { id: 'book', name: '书籍' },
+      { id: 'doc', name: '纪录片' }
+    ],
     expenseCategories: [
       { id: uid('ecat'), name: '餐饮' },
       { id: uid('ecat'), name: '学习' },
@@ -661,15 +665,66 @@ function saveMonthSummary(db, now, customText) {
   return db.summaries.month[mk];
 }
 
-// ---------- 书单 / 纪录片 ----------
-const MEDIA_TYPES = ['book', 'doc'];
+// ---------- 影音阅读 ----------
 const MEDIA_STATUS = ['todo', 'in-progress', 'done'];
+
+// 内置默认类型（书籍 / 纪录片），用户可在其上增删改
+function defaultMediaTypes() {
+  return [
+    { id: 'book', name: '书籍' },
+    { id: 'doc', name: '纪录片' }
+  ];
+}
+
+// 当前可用类型列表：兼容旧数据（缺省回退到内置类型）
+function mediaTypesOf(db) {
+  return Array.isArray(db.mediaTypes) && db.mediaTypes.length ? db.mediaTypes : defaultMediaTypes();
+}
+
+// 类型 id -> 名称
+function mediaTypeName(db, typeId) {
+  const t = mediaTypesOf(db).find(x => x.id === typeId);
+  return t ? t.name : (typeId || '未分类');
+}
+
+// 新增自定义类型；重名、空名被拒
+function addMediaType(db, name) {
+  name = String(name || '').trim();
+  if (!name) throw new Error('类型名称不能为空');
+  if (mediaTypesOf(db).some(t => t.name === name)) throw new Error('类型已存在');
+  const type = { id: uid('mtype'), name };
+  db.mediaTypes = mediaTypesOf(db).concat(type);
+  return type;
+}
+
+// 重命名类型；重名、空名被拒；记录引用的类型名随名称更新
+function renameMediaType(db, id, name) {
+  name = String(name || '').trim();
+  if (!name) throw new Error('类型名称不能为空');
+  const list = mediaTypesOf(db);
+  const t = list.find(x => x.id === id);
+  if (!t) throw new Error('类型不存在');
+  if (list.some(x => x.name === name && x.id !== id)) throw new Error('类型已存在');
+  t.name = name;
+  db.mediaTypes = list;
+  return t;
+}
+
+// 删除类型：其下记录保留并归为未分类；内置类型也允许删除
+function removeMediaType(db, id) {
+  const list = mediaTypesOf(db);
+  const t = list.find(x => x.id === id);
+  if (!t) return null;
+  db.media.forEach(m => { if (m.type === id) m.type = ''; });
+  db.mediaTypes = list.filter(x => x.id !== id);
+  return t;
+}
 
 function addMedia(db, input) {
   const item = {
     id: uid('media'),
     title: String(input.title || '').trim(),
-    type: MEDIA_TYPES.includes(input.type) ? input.type : 'book',
+    type: mediaTypesOf(db).some(t => t.id === input.type) ? input.type : 'book',
     planDate: input.planDate || '',
     status: MEDIA_STATUS.includes(input.status) ? input.status : 'todo',
     rating: Number.isInteger(input.rating) ? Math.min(5, Math.max(0, input.rating)) : 0,
@@ -684,7 +739,7 @@ function updateMedia(db, id, patch) {
   const m = db.media.find(x => x.id === id);
   if (!m) throw new Error('记录不存在');
   if (patch.title !== undefined) m.title = String(patch.title).trim();
-  if (patch.type !== undefined && MEDIA_TYPES.includes(patch.type)) m.type = patch.type;
+  if (patch.type !== undefined && mediaTypesOf(db).some(t => t.id === patch.type)) m.type = patch.type;
   if (patch.planDate !== undefined) m.planDate = patch.planDate;
   if (patch.status !== undefined && MEDIA_STATUS.includes(patch.status)) m.status = patch.status;
   if (patch.rating !== undefined) m.rating = Math.min(5, Math.max(0, Number(patch.rating) || 0));
@@ -1011,7 +1066,8 @@ const Core = {
   addMonthTask, updateMonthTask, removeMonthTask, refreshMonthFlags,
   monthTasksOf, monthTaskStats, groupMonthTasksByCategory,
   buildMonthSummary, getMonthSummary, saveMonthSummary,
-  MEDIA_TYPES, MEDIA_STATUS, addMedia, updateMedia, removeMedia, mediaByType,
+  MEDIA_STATUS, mediaTypesOf, mediaTypeName, addMediaType, renameMediaType, removeMediaType,
+  addMedia, updateMedia, removeMedia, mediaByType,
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
