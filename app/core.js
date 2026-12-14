@@ -2,6 +2,7 @@
  * core.js — 核心逻辑层（浏览器 / Node 双环境加载）
  * 只含纯逻辑与状态操作，不直接操作 DOM。
  * ============================================================ */
+(function (root) {
 'use strict';
 
 // ---------- ID 生成 ----------
@@ -948,6 +949,46 @@ function expenseByMonth(db, now) {
   return { monthKey: mk, total: Math.round(total * 100) / 100, byCategory };
 }
 
+// 饼图扇区几何：输入板块占比数据，返回每个扇区的角度区间与 SVG 路径（圆心 0,0，半径 r）
+// items: [{ name, amount, percent }]；输出含 startAngle/endAngle（弧度，0 为正上方，顺时针）
+function pieSlices(items, r) {
+  const total = items.reduce((s, x) => s + Number(x.amount || 0), 0);
+  if (total <= 0) return [];
+  let angle = 0;
+  return items.map(it => {
+    const frac = Number(it.amount) / total;
+    const start = angle;
+    const end = angle + frac * Math.PI * 2;
+    angle = end;
+    return {
+      name: it.name,
+      amount: Number(it.amount),
+      percent: Math.round(frac * 100),
+      startAngle: start,
+      endAngle: end,
+      path: pieSlicePath(start, end, r)
+    };
+  });
+}
+
+// 单个饼图扇区 SVG 路径（圆心 0,0，半径 r）
+function pieSlicePath(start, end, r) {
+  if (end - start >= Math.PI * 2 - 1e-6) {
+    // 整圆
+    return `M 0 0 L 0 ${-r} A ${r} ${r} 0 1 1 0 ${r} A ${r} ${r} 0 1 1 0 ${-r} Z`;
+  }
+  const p1 = polar(start, r);
+  const p2 = polar(end, r);
+  const large = (end - start) > Math.PI ? 1 : 0;
+  return `M 0 0 L ${p1.x} ${p1.y} A ${r} ${r} 0 ${large} 1 ${p2.x} ${p2.y} Z`;
+}
+
+// 极坐标转直角坐标（角度 0 指向正上方，顺时针）
+function polar(angle, r) {
+  const a = angle - Math.PI / 2;
+  return { x: r * Math.cos(a), y: r * Math.sin(a) };
+}
+
 // 全年 / 指定范围支出总额
 function expenseTotal(db, year) {
   return db.expenses
@@ -975,12 +1016,13 @@ const Core = {
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory,
-  addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal
+  addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
+  pieSlices, pieSlicePath, polar
 };
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = Core;
+} else if (root) {
+  root.Core = Core;
 }
-if (typeof window !== 'undefined') {
-  window.Core = Core;
-}
+})(typeof window !== 'undefined' ? window : globalThis);
