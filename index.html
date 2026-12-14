@@ -244,6 +244,9 @@
   .form-field input,.form-field select,.form-field textarea{width:100%;}
   .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
   /* ---------- 背景选择 ---------- */
+  .bg-theme-tabs{display:flex;gap:6px;margin:4px 0 12px;background:var(--glass-sub);border:1px solid var(--line);border-radius:11px;padding:4px;}
+  .bg-tab{flex:1;border:none;background:transparent;color:var(--muted);border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;transition:background .16s ease,color .16s ease;}
+  .bg-tab.active{background:var(--glass);color:var(--text);font-weight:600;box-shadow:var(--shadow-sm);}
   .bg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 14px;}
   .bg-opt{
     position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;cursor:pointer;
@@ -1411,10 +1414,14 @@ const BUILTIN_BG = [
   { id: 'bg03', src: 'assets/bg/bg03.jpg', name: '高山碧湖' },
   { id: 'bg04', src: 'assets/bg/bg04.jpg', name: '林麓水色' },
   { id: 'bg05', src: 'assets/bg/bg05.jpg', name: '秋林倒影' },
-  { id: 'bg06', src: 'assets/bg/bg06.jpg', name: '湖山倒影' }
+  { id: 'bg06', src: 'assets/bg/bg06.jpg', name: '湖山倒影' },
+  { id: 'bg07', src: 'assets/bg/bg07.jpg', name: '翠谷碧湖' },
+  { id: 'bg08', src: 'assets/bg/bg08.jpg', name: '松林山湖' },
+  { id: 'bg09', src: 'assets/bg/bg09.jpg', name: '林海湖面' },
+  { id: 'bg10', src: 'assets/bg/bg10.jpg', name: '雾山倒影' }
 ];
 
-// 归一化背景配置：{ type: 'gradient'|'image'|'custom', image: string, mask: 0~1 }
+// 归一化单套背景：{ type: 'gradient'|'image'|'custom', image: string, mask: 0~1 }
 // 非法值回退默认渐变；mask 夹到 0~1；image 为空时回退渐变
 function normalizeBgConfig(input) {
   const cfg = input && typeof input === 'object' ? input : {};
@@ -1426,6 +1433,23 @@ function normalizeBgConfig(input) {
   if (!isFinite(mask)) mask = 0.55;
   mask = Math.min(1, Math.max(0, mask));
   return { type, image, mask };
+}
+
+// 归一化整套背景：{ light: slot, dark: slot }，每套独立。
+// 兼容旧版单套配置 { type, image, mask }：旧数据同时填到 light / dark。
+function normalizeBgSet(input) {
+  const raw = input && typeof input === 'object' ? input : {};
+  if (raw.light && typeof raw.light === 'object') {
+    return { light: normalizeBgConfig(raw.light), dark: normalizeBgConfig(raw.dark) };
+  }
+  const slot = normalizeBgConfig(raw);
+  return { light: slot, dark: slot };
+}
+
+// 取某主题对应的背景套：theme 为 'dark' 取 dark，其余取 light
+function bgSlotOf(set, theme) {
+  const s = set && typeof set === 'object' ? set : { light: {}, dark: {} };
+  return normalizeBgConfig(theme === 'dark' ? s.dark : s.light);
 }
 
 // 校验一张内置背景 id 是否存在；返回其 src，否则 null
@@ -1465,7 +1489,7 @@ const Core = {
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
   pieSlices, pieSlicePath, polar,
-  BUILTIN_BG, normalizeBgConfig, builtinBgById
+  BUILTIN_BG, normalizeBgConfig, normalizeBgSet, bgSlotOf, builtinBgById
 };
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -1498,31 +1522,38 @@ if (typeof module !== 'undefined' && module.exports) {
   function toggleTheme(){
     const dark = !document.documentElement.classList.contains('dark');
     applyTheme(dark ? 'dark' : 'light');
+    applyBg();
     try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch(e){}
   }
 
-  // ---------- 背景（精选图 / 自定义上传 / 蒙版强度，偏好单独存本地） ----------
+  // ---------- 背景（精选图 / 自定义上传 / 蒙版强度，浅色/深色各一套，偏好单独存本地） ----------
   const BG_KEY = 'plan_app_bg_v1';
-  let bgCfg = C.normalizeBgConfig(loadBgRaw());
+  let bgSet = C.normalizeBgSet(loadBgRaw());
 
   function loadBgRaw(){
     try { const raw = localStorage.getItem(BG_KEY); return raw ? JSON.parse(raw) : null; }
     catch(e){ return null; }
   }
+  function currentTheme(){ return document.documentElement.classList.contains('dark') ? 'dark' : 'light'; }
+  function currentSlot(){ return C.bgSlotOf(bgSet, currentTheme()); }
   function applyBg(){
     const root = document.documentElement;
-    if (bgCfg.type === 'gradient' || !bgCfg.image) {
+    const slot = currentSlot();
+    if (slot.type === 'gradient' || !slot.image) {
       root.style.setProperty('--bg-image', 'none');
       root.style.setProperty('--mask-opacity', '0');
     } else {
-      root.style.setProperty('--bg-image', `url("${bgCfg.image}")`);
-      root.style.setProperty('--mask-opacity', String(bgCfg.mask));
+      root.style.setProperty('--bg-image', `url("${slot.image}")`);
+      root.style.setProperty('--mask-opacity', String(slot.mask));
     }
   }
-  function saveBg(next){
-    bgCfg = C.normalizeBgConfig(next);
-    try { localStorage.setItem(BG_KEY, JSON.stringify(bgCfg)); } catch(e){}
+  function persistBg(){
+    try { localStorage.setItem(BG_KEY, JSON.stringify(bgSet)); } catch(e){}
     applyBg();
+  }
+  function saveSlot(theme, slot){
+    bgSet[theme === 'dark' ? 'dark' : 'light'] = C.normalizeBgConfig(slot);
+    persistBg();
   }
   // 压缩上传图片：限制宽 1280，输出 JPEG dataURL，避免撑爆 localStorage
   function compressImageFile(file, cb){
@@ -1549,31 +1580,48 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   function openBgModal(){
+    let editTheme = currentTheme();
     const builtin = C.BUILTIN_BG;
-    const activeSrc = bgCfg.type === 'gradient' ? '' : bgCfg.image;
-    const optsHtml = builtin.map(b => `
-      <div class="bg-opt ${activeSrc === b.src ? 'active' : ''}" data-bg-src="${esc(b.src)}" data-bg-type="image">
-        <img src="${esc(b.src)}" alt="${esc(b.name)}">
-        <span class="bg-name">${esc(b.name)}</span>
-      </div>`).join('');
+    const slot = () => bgSet[editTheme] || C.normalizeBgConfig();
+
+    function renderPanel(){
+      const s = slot();
+      const activeSrc = s.type === 'gradient' ? '' : s.image;
+      const opts = builtin.map(b => `
+        <div class="bg-opt ${activeSrc === b.src ? 'active' : ''}" data-bg-src="${esc(b.src)}" data-bg-type="image">
+          <img src="${esc(b.src)}" alt="${esc(b.name)}">
+          <span class="bg-name">${esc(b.name)}</span>
+        </div>`).join('');
+      document.getElementById('bgGrid').innerHTML = `
+        <div class="bg-opt ${s.type === 'gradient' ? 'active' : ''}" data-bg-src="" data-bg-type="gradient">
+          <div class="bg-grad"></div><span class="bg-name">默认渐变</span>
+        </div>${opts}`;
+      document.querySelectorAll('.bg-opt').forEach(el => {
+        el.onclick = () => {
+          saveSlot(editTheme, { type: el.dataset.bgType, image: el.dataset.bgSrc, mask: s.mask });
+          renderPanel();
+        };
+      });
+      const maskInput = document.getElementById('bgMask');
+      const maskVal = document.getElementById('bgMaskVal');
+      maskInput.value = Math.round(s.mask * 100);
+      maskVal.textContent = Math.round(s.mask * 100) + '%';
+      maskInput.oninput = () => {
+        maskVal.textContent = maskInput.value + '%';
+        saveSlot(editTheme, { type: s.type, image: s.image, mask: Number(maskInput.value) / 100 });
+      };
+    }
+
     const bodyHtml = `
-      <div class="form-field">
-        <label>选择背景</label>
-        <div class="bg-grid">
-          <div class="bg-opt ${bgCfg.type === 'gradient' ? 'active' : ''}" data-bg-src="" data-bg-type="gradient">
-            <div class="bg-grad"></div>
-            <span class="bg-name">默认渐变</span>
-          </div>
-          ${optsHtml}
-        </div>
+      <div class="bg-theme-tabs">
+        <button class="bg-tab ${editTheme === 'light' ? 'active' : ''}" data-theme="light">浅色背景</button>
+        <button class="bg-tab ${editTheme === 'dark' ? 'active' : ''}" data-theme="dark">深色背景</button>
       </div>
-      <div class="form-field">
-        <div class="bg-mask-row">
-          <label>蒙版强度</label>
-          <input type="range" id="bgMask" min="0" max="100" step="5" value="${Math.round(bgCfg.mask * 100)}">
-          <span class="bg-mask-val" id="bgMaskVal">${Math.round(bgCfg.mask * 100)}%</span>
-        </div>
-      </div>
+      <div class="form-field"><label>选择背景</label><div class="bg-grid" id="bgGrid"></div></div>
+      <div class="form-field"><div class="bg-mask-row">
+        <label>蒙版强度</label><input type="range" id="bgMask" min="0" max="100" step="5" value="55">
+        <span class="bg-mask-val" id="bgMaskVal">55%</span>
+      </div></div>
       <div class="bg-upload-row">
         <button class="btn ghost sm" id="bgUploadBtn">上传我的图片</button>
         <input type="file" id="bgFile" accept="image/*" style="display:none">
@@ -1581,34 +1629,29 @@ if (typeof module !== 'undefined' && module.exports) {
       </div>`;
     openModal('背景设置', bodyHtml, null, '完成');
 
-    const maskInput = document.getElementById('bgMask');
-    const maskVal = document.getElementById('bgMaskVal');
-    maskInput.oninput = () => {
-      maskVal.textContent = maskInput.value + '%';
-      saveBg({ type: bgCfg.type, image: bgCfg.image, mask: Number(maskInput.value) / 100 });
-    };
-    document.querySelectorAll('.bg-opt').forEach(el => {
-      el.onclick = () => {
-        const type = el.dataset.bgType;
-        const src = el.dataset.bgSrc;
-        saveBg({ type, image: src, mask: bgCfg.mask });
-        document.querySelectorAll('.bg-opt').forEach(x => x.classList.remove('active'));
-        el.classList.add('active');
+    document.querySelectorAll('.bg-tab').forEach(t => {
+      t.onclick = () => {
+        editTheme = t.dataset.theme;
+        document.querySelectorAll('.bg-tab').forEach(x => x.classList.toggle('active', x === t));
+        renderPanel();
       };
     });
+    renderPanel();
+
     const fileInput = document.getElementById('bgFile');
     document.getElementById('bgUploadBtn').onclick = () => fileInput.click();
     fileInput.onchange = () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
       compressImageFile(file, dataUrl => {
-        saveBg({ type: 'custom', image: dataUrl, mask: bgCfg.mask });
+        const s = slot();
+        saveSlot(editTheme, { type: 'custom', image: dataUrl, mask: s.mask });
         toast('已使用上传图片');
         closeModal();
       });
     };
     document.getElementById('bgReset').onclick = () => {
-      saveBg({ type: 'gradient', image: '', mask: 0.55 });
+      saveSlot(editTheme, { type: 'gradient', image: '', mask: 0.55 });
       closeModal();
     };
   }

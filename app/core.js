@@ -1094,10 +1094,14 @@ const BUILTIN_BG = [
   { id: 'bg03', src: 'assets/bg/bg03.jpg', name: '高山碧湖' },
   { id: 'bg04', src: 'assets/bg/bg04.jpg', name: '林麓水色' },
   { id: 'bg05', src: 'assets/bg/bg05.jpg', name: '秋林倒影' },
-  { id: 'bg06', src: 'assets/bg/bg06.jpg', name: '湖山倒影' }
+  { id: 'bg06', src: 'assets/bg/bg06.jpg', name: '湖山倒影' },
+  { id: 'bg07', src: 'assets/bg/bg07.jpg', name: '翠谷碧湖' },
+  { id: 'bg08', src: 'assets/bg/bg08.jpg', name: '松林山湖' },
+  { id: 'bg09', src: 'assets/bg/bg09.jpg', name: '林海湖面' },
+  { id: 'bg10', src: 'assets/bg/bg10.jpg', name: '雾山倒影' }
 ];
 
-// 归一化背景配置：{ type: 'gradient'|'image'|'custom', image: string, mask: 0~1 }
+// 归一化单套背景：{ type: 'gradient'|'image'|'custom', image: string, mask: 0~1 }
 // 非法值回退默认渐变；mask 夹到 0~1；image 为空时回退渐变
 function normalizeBgConfig(input) {
   const cfg = input && typeof input === 'object' ? input : {};
@@ -1109,6 +1113,23 @@ function normalizeBgConfig(input) {
   if (!isFinite(mask)) mask = 0.55;
   mask = Math.min(1, Math.max(0, mask));
   return { type, image, mask };
+}
+
+// 归一化整套背景：{ light: slot, dark: slot }，每套独立。
+// 兼容旧版单套配置 { type, image, mask }：旧数据同时填到 light / dark。
+function normalizeBgSet(input) {
+  const raw = input && typeof input === 'object' ? input : {};
+  if (raw.light && typeof raw.light === 'object') {
+    return { light: normalizeBgConfig(raw.light), dark: normalizeBgConfig(raw.dark) };
+  }
+  const slot = normalizeBgConfig(raw);
+  return { light: slot, dark: slot };
+}
+
+// 取某主题对应的背景套：theme 为 'dark' 取 dark，其余取 light
+function bgSlotOf(set, theme) {
+  const s = set && typeof set === 'object' ? set : { light: {}, dark: {} };
+  return normalizeBgConfig(theme === 'dark' ? s.dark : s.light);
 }
 
 // 校验一张内置背景 id 是否存在；返回其 src，否则 null
@@ -1148,7 +1169,7 @@ const Core = {
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
   pieSlices, pieSlicePath, polar,
-  BUILTIN_BG, normalizeBgConfig, builtinBgById
+  BUILTIN_BG, normalizeBgConfig, normalizeBgSet, bgSlotOf, builtinBgById
 };
 
 if (typeof module !== 'undefined' && module.exports) {
