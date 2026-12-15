@@ -100,6 +100,7 @@ function defaultState() {
 function createStore(adapter, state) {
   const STORAGE_KEY = 'plan_app_state_v1';
   let db = state || loadInitial();
+  archiveTasksToDayLogs(db, new Date());
 
   function loadInitial() {
     if (adapter && adapter.read) {
@@ -964,6 +965,29 @@ function saveDayNote(db, dayKey, note) {
   return log;
 }
 
+// 把已过期（截止日期早于今天）的今日任务自动归入总结概览当日事项，并从今日计划移除。
+// 今天 / 未来 / 无截止日期的任务保留；归档事项完成状态跟随任务，同日同名去重。返回归档条数。
+function archiveTasksToDayLogs(db, now) {
+  now = now || new Date();
+  if (!db.dayLogs) db.dayLogs = {};
+  const today = dayKey(now);
+  const kept = [];
+  let archived = 0;
+  (db.tasks || []).forEach(t => {
+    const dk = t.dueTime ? String(t.dueTime).slice(0, 10) : '';
+    if (!dk || dk >= today) { kept.push(t); return; }
+    const log = ensureDayLog(db, dk);
+    const title = String(t.title || '').trim();
+    const dup = log.items.some(x => (x.title || '').trim() === title);
+    if (!dup) {
+      log.items.push({ id: uid('ditem'), title, done: !!t.done });
+    }
+    archived++;
+  });
+  db.tasks = kept;
+  return archived;
+}
+
 function weekdayOf(dayKey) {
   const d = new Date(dayKey + 'T00:00:00');
   if (isNaN(d.getTime())) return '';
@@ -1272,7 +1296,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
-  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, saveDayNote, dayReview, weekdayOf, relDayLabel,
+  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
