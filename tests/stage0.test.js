@@ -59,7 +59,7 @@ runSuite('阶段0 · 存储与持久化', [
     name: 'save 后数据写入适配器，刷新重读仍保留',
     fn() {
       const { adapter, store, db } = freshStore();
-      db.tasks.push({ id: 't1', title: '测试任务', categoryId: '', dueTime: '', done: false, overdue: false });
+      db.tasks.push({ id: 't1', title: '测试任务', categoryId: '', dueTime: '2099-01-01T09:00', done: false, overdue: false });
       store.save(db);
       // 模拟刷新：用同一适配器新建 store
       const store2 = C.createStore(adapter);

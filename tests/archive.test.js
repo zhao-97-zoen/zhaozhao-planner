@@ -8,9 +8,9 @@ function fresh() {
   return C.defaultState();
 }
 
-runSuite('今日计划 · 过期任务自动归档到日概览', [
+runSuite('今日计划 · 跨天整批归档到日概览', [
   {
-    name: '昨天到期的未完成任务归档到昨天事项并移出今日计划',
+    name: '昨天到期的任务归档到昨天并移出今日计划',
     fn() {
       const db = fresh();
       C.addTask(db, { title: '写实验报告', dueTime: '2026-12-14T20:00' });
@@ -36,16 +36,35 @@ runSuite('今日计划 · 过期任务自动归档到日概览', [
     }
   },
   {
-    name: '今天到期、未来到期、无截止日期的任务保留在今日计划',
+    name: '未来到期的任务保留在今日计划',
+    fn() {
+      const db = fresh();
+      C.addTask(db, { title: '明天的事', dueTime: '2026-12-16T09:00' });
+      const n = C.archiveTasksToDayLogs(db, NOW);
+      eq(n, 0, '未归档');
+      eq(db.tasks.length, 1, '未来任务保留');
+      eq(Object.keys(db.dayLogs).length, 0, '没有产生日日志');
+    }
+  },
+  {
+    name: '今天到期的任务归档到今天',
     fn() {
       const db = fresh();
       C.addTask(db, { title: '今天的事', dueTime: '2026-12-15T18:00' });
-      C.addTask(db, { title: '明天的事', dueTime: '2026-12-16T09:00' });
-      C.addTask(db, { title: '无截止时间' });
-      const n = C.archiveTasksToDayLogs(db, NOW);
-      eq(n, 0, '未归档任何条');
-      eq(db.tasks.length, 3, '三条任务全部保留');
-      eq(Object.keys(db.dayLogs).length, 0, '没有产生日日志');
+      C.archiveTasksToDayLogs(db, NOW);
+      eq(db.tasks.length, 0, '今日计划移除');
+      assert(db.dayLogs['2026-12-15'], '归档到今天');
+      eq(db.dayLogs['2026-12-15'].items[0].title, '今天的事', '事项标题正确');
+    }
+  },
+  {
+    name: '未填截止日期的任务归档到今天',
+    fn() {
+      const db = fresh();
+      C.addTask(db, { title: '随手记一件事' });
+      C.archiveTasksToDayLogs(db, NOW);
+      eq(db.tasks.length, 0, '今日计划移除');
+      eq(db.dayLogs['2026-12-15'].items[0].title, '随手记一件事', '归到今天');
     }
   },
   {
@@ -84,13 +103,14 @@ runSuite('今日计划 · 过期任务自动归档到日概览', [
     }
   },
   {
-    name: 'createStore 初始化即自动归档过期任务',
+    name: 'createStore 初始化即自动归档过期与当日任务',
     fn() {
       const state = C.defaultState();
       C.addTask(state, { title: '启动即归档', dueTime: '2026-12-12T10:00' });
+      C.addTask(state, { title: '未来保留', dueTime: '2026-12-20T10:00' });
       const store = C.createStore({ read: () => null, persist: () => {} }, state);
       const db = store.get();
-      eq(db.tasks.length, 0, 'store 内过期任务已归档');
+      eq(db.tasks.length, 1, '只剩未来任务');
       assert(db.dayLogs['2026-12-12'], '当日事项已生成');
     }
   }
