@@ -1323,6 +1323,24 @@ function restoreDayItem(db, dayKey, itemId) {
   return task;
 }
 
+// 批量还原某一天的全部事项回今日计划，返回还原条数。
+function restoreDayItems(db, dayKey) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return 0;
+  let n = 0;
+  [...log.items].forEach(it => {
+    if (restoreDayItem(db, dayKey, it.id)) n++;
+  });
+  return n;
+}
+
+// 批量还原所有日期的事项回今日计划，返回还原条数。
+function restoreAllDayItems(db) {
+  let n = 0;
+  Object.keys(db.dayLogs || {}).forEach(dk => { n += restoreDayItems(db, dk); });
+  return n;
+}
+
 function saveDayNote(db, dayKey, note) {
   const log = ensureDayLog(db, dayKey);
   log.note = String(note || '').trim();
@@ -1662,7 +1680,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
-  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, restoreDayItem, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
+  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, restoreDayItem, restoreDayItems, restoreAllDayItems, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
@@ -2524,7 +2542,7 @@ if (typeof module !== 'undefined' && module.exports) {
             <span class="tl-week">${esc(e.weekday)}</span>
             ${relTag}
           </div>
-          <div class="tl-head-right">${expenseTag}<button class="btn ghost sm rl-add-item">＋ 事项</button></div>
+          <div class="tl-head-right">${expenseTag}<button class="btn ghost sm rl-restore-day">本日移回</button><button class="btn ghost sm rl-add-item">＋ 事项</button></div>
         </div>
         <div class="rl-items">
           ${itemsHtml||'<div class="empty" style="padding:8px;">这一天还没有记录事项。</div>'}
@@ -2554,6 +2572,7 @@ if (typeof module !== 'undefined' && module.exports) {
       <div class="row" style="margin-bottom:16px;">
         <button class="btn" id="rAddToday">＋ 记录今天</button>
         <button class="btn ghost" id="rAddDay">补记某一天</button>
+        <button class="btn ghost sm rl-restore-all">全部移回今日计划</button>
         <span class="tag">共 ${entries.length} 天</span>
       </div>
       ${entries.length?`<div class="timeline">${entries.map(reviewEntryHtml).join('')}</div>`:'<div class="card"><div class="empty">还没有任何每日记录，点「记录今天」开始复盘吧。</div></div>'}`;
@@ -2574,6 +2593,15 @@ if (typeof module !== 'undefined' && module.exports) {
       const dk=b.closest('.tl-item').dataset.day; const id=b.dataset.id;
       const task=C.restoreDayItem(db(), dk, id);
       if(task){ persist(); toast('已移回今日计划'); }
+    });
+    el.querySelectorAll('.rl-restore-day').forEach(b=>b.onclick=()=>{
+      const dk=b.closest('.tl-item').dataset.day;
+      const n=C.restoreDayItems(db(), dk);
+      persist(); toast(n>0?`已移回 ${n} 条到今日计划`:'当天没有可移回的事项');
+    });
+    el.querySelectorAll('.rl-restore-all').forEach(b=>b.onclick=()=>{
+      const n=C.restoreAllDayItems(db());
+      persist(); toast(n>0?`已移回 ${n} 条到今日计划`:'没有可移回的事项');
     });
     el.querySelectorAll('.rl-item-del').forEach(b=>b.onclick=()=>{
       const dk=b.closest('.tl-item').dataset.day; const id=b.dataset.id;

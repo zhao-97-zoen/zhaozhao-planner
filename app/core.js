@@ -983,6 +983,24 @@ function restoreDayItem(db, dayKey, itemId) {
   return task;
 }
 
+// 批量还原某一天的全部事项回今日计划，返回还原条数。
+function restoreDayItems(db, dayKey) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return 0;
+  let n = 0;
+  [...log.items].forEach(it => {
+    if (restoreDayItem(db, dayKey, it.id)) n++;
+  });
+  return n;
+}
+
+// 批量还原所有日期的事项回今日计划，返回还原条数。
+function restoreAllDayItems(db) {
+  let n = 0;
+  Object.keys(db.dayLogs || {}).forEach(dk => { n += restoreDayItems(db, dk); });
+  return n;
+}
+
 function saveDayNote(db, dayKey, note) {
   const log = ensureDayLog(db, dayKey);
   log.note = String(note || '').trim();
@@ -1322,7 +1340,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
-  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, restoreDayItem, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
+  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, restoreDayItem, restoreDayItems, restoreAllDayItems, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,

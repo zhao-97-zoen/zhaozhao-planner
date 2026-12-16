@@ -139,6 +139,32 @@ runSuite('今日计划 · 完成即归档，未完成保留提醒', [
       assert(unc, '存在未归类分组');
       eq(unc.items.length, 1, '还原任务可见');
     }
+  },
+  {
+    name: '批量还原某一天的全部事项',
+    fn() {
+      const db = fresh();
+      C.addDayItem(db, '2026-12-15', '事项一');
+      C.addDayItem(db, '2026-12-15', '事项二');
+      C.addDayItem(db, '2026-12-14', '前天事项');
+      const n = C.restoreDayItems(db, '2026-12-15');
+      eq(n, 2, '还原当天 2 条');
+      eq(db.tasks.length, 2, '今日计划含两条');
+      eq(db.dayLogs['2026-12-15'].items.length, 0, '当天日志清空');
+      eq(db.dayLogs['2026-12-14'].items.length, 1, '其他日期保留');
+    }
+  },
+  {
+    name: '批量还原所有日期的事项',
+    fn() {
+      const db = fresh();
+      C.addDayItem(db, '2026-12-15', '今天事项');
+      C.addDayItem(db, '2026-12-14', '昨天事项');
+      const n = C.restoreAllDayItems(db);
+      eq(n, 2, '共还原 2 条');
+      eq(db.tasks.length, 2, '今日计划含两条');
+      assert(Object.keys(db.dayLogs).every(k => db.dayLogs[k].items.length === 0), '所有日期日志清空');
+    }
   }
 ]);
 
