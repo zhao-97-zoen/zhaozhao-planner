@@ -104,6 +104,41 @@ runSuite('今日计划 · 完成即归档，未完成保留提醒', [
       eq(db.tasks.length, 1, '只剩未完成项');
       assert(db.dayLogs['2026-12-12'], '已完成事项已生成');
     }
+  },
+  {
+    name: '概览事项可还原回今日计划',
+    fn() {
+      const db = fresh();
+      const it = C.addDayItem(db, '2026-12-15', '被误归档的任务');
+      const task = C.restoreDayItem(db, '2026-12-15', it.id);
+      assert(task, '返回新建任务');
+      eq(task.title, '被误归档的任务', '标题保留');
+      eq(task.done, false, '还原为未完成');
+      eq(task.dueTime, '', '不设截止日期');
+      eq(db.tasks.length, 1, '今日计划含还原任务');
+      eq(db.dayLogs['2026-12-15'].items.length, 0, '当日日志已移除该事项');
+    }
+  },
+  {
+    name: '还原不存在的事项返回 null 且不报错',
+    fn() {
+      const db = fresh();
+      C.addDayItem(db, '2026-12-15', '事项');
+      eq(C.restoreDayItem(db, '2026-12-15', 'nope'), null, '返回 null');
+      eq(db.tasks.length, 0, '今日计划未新增');
+    }
+  },
+  {
+    name: '还原的未归类任务在分组中可见',
+    fn() {
+      const db = fresh();
+      const it = C.addDayItem(db, '2026-12-15', '散落还原任务');
+      C.restoreDayItem(db, '2026-12-15', it.id);
+      const groups = C.groupTasksByCategory(db);
+      const unc = groups.find(g => g.category.name === '未归类');
+      assert(unc, '存在未归类分组');
+      eq(unc.items.length, 1, '还原任务可见');
+    }
   }
 ]);
 

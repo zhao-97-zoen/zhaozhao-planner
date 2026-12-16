@@ -31,12 +31,14 @@ runSuite('阶段1 · 分类分组展示', [
     }
   },
   {
-    name: '未归类任务不进入任何分组',
+    name: '未归类任务归入未归类分组显示',
     fn() {
       const { db } = freshStore();
       C.addTask(db, { title: '散落任务' });
       const groups = C.groupTasksByCategory(db);
-      eq(groups.length, 0, '无分组');
+      eq(groups.length, 1, '一个未归类分组');
+      eq(groups[0].category.name, '未归类', '分组名为未归类');
+      eq(groups[0].items.length, 1, '含散落任务');
     }
   }
 ]);

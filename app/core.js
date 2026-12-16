@@ -276,13 +276,18 @@ function taskStats(db, now) {
   return { total, done, overdue, rate };
 }
 
-// 按分类分组
+// 按分类分组；未归类任务兜底归入「未归类」分组
 function groupTasksByCategory(db, tasks) {
   const list = tasks || db.tasks;
-  return db.categories.map(cat => ({
+  const groups = db.categories.map(cat => ({
     category: cat,
     items: list.filter(t => t.categoryId === cat.id)
   })).filter(g => g.items.length > 0);
+  const uncategorized = list.filter(t => !t.categoryId);
+  if (uncategorized.length > 0) {
+    groups.push({ category: { id: '', name: '未归类' }, items: uncategorized });
+  }
+  return groups;
 }
 
 // ---------- 励志语（高能量，100+ 句） ----------
@@ -958,6 +963,26 @@ function removeDayItem(db, dayKey, itemId) {
   return log.items.length < before;
 }
 
+// 把概览事项反向还原回今日计划：作为未完成待办、不设截止日期；从当日日志移除。返回新建任务。
+function restoreDayItem(db, dayKey, itemId) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return null;
+  const idx = log.items.findIndex(x => x.id === itemId);
+  if (idx < 0) return null;
+  const item = log.items[idx];
+  const task = {
+    id: uid('task'),
+    title: String(item.title || '').trim(),
+    categoryId: '',
+    dueTime: '',
+    done: false,
+    overdue: false
+  };
+  db.tasks.push(task);
+  log.items.splice(idx, 1);
+  return task;
+}
+
 function saveDayNote(db, dayKey, note) {
   const log = ensureDayLog(db, dayKey);
   log.note = String(note || '').trim();
@@ -1297,7 +1322,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
-  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
+  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, restoreDayItem, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,

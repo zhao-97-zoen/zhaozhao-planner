@@ -616,13 +616,18 @@ function taskStats(db, now) {
   return { total, done, overdue, rate };
 }
 
-// 按分类分组
+// 按分类分组；未归类任务兜底归入「未归类」分组
 function groupTasksByCategory(db, tasks) {
   const list = tasks || db.tasks;
-  return db.categories.map(cat => ({
+  const groups = db.categories.map(cat => ({
     category: cat,
     items: list.filter(t => t.categoryId === cat.id)
   })).filter(g => g.items.length > 0);
+  const uncategorized = list.filter(t => !t.categoryId);
+  if (uncategorized.length > 0) {
+    groups.push({ category: { id: '', name: '未归类' }, items: uncategorized });
+  }
+  return groups;
 }
 
 // ---------- 励志语（高能量，100+ 句） ----------
@@ -1298,6 +1303,26 @@ function removeDayItem(db, dayKey, itemId) {
   return log.items.length < before;
 }
 
+// 把概览事项反向还原回今日计划：作为未完成待办、不设截止日期；从当日日志移除。返回新建任务。
+function restoreDayItem(db, dayKey, itemId) {
+  const log = db.dayLogs && db.dayLogs[dayKey];
+  if (!log) return null;
+  const idx = log.items.findIndex(x => x.id === itemId);
+  if (idx < 0) return null;
+  const item = log.items[idx];
+  const task = {
+    id: uid('task'),
+    title: String(item.title || '').trim(),
+    categoryId: '',
+    dueTime: '',
+    done: false,
+    overdue: false
+  };
+  db.tasks.push(task);
+  log.items.splice(idx, 1);
+  return task;
+}
+
 function saveDayNote(db, dayKey, note) {
   const log = ensureDayLog(db, dayKey);
   log.note = String(note || '').trim();
@@ -1637,7 +1662,7 @@ const Core = {
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
-  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
+  ensureDayLog, addDayItem, toggleDayItem, removeDayItem, restoreDayItem, saveDayNote, archiveTasksToDayLogs, dayReview, weekdayOf, relDayLabel,
   addExpenseCategory, renameExpenseCategory, removeExpenseCategory, ensureExpenseCategory,
   resolveExpenseCategory, expenseCategoryName,
   addExpense, updateExpense, removeExpense, expenseByMonth, expenseTotal,
@@ -2484,6 +2509,7 @@ if (typeof module !== 'undefined' && module.exports) {
       <div class="rl-item ${it.done?'done':''}">
         <label class="rl-check"><input type="checkbox" class="rl-item-toggle" data-id="${it.id}" ${it.done?'checked':''}></label>
         <span class="rl-title">${esc(it.title)}</span>
+        <button class="btn ghost sm rl-item-restore" data-id="${it.id}">移回今日计划</button>
         <button class="btn danger sm rl-item-del" data-id="${it.id}">删除</button>
       </div>`).join('');
     const relTag=e.rel?`<span class="tag">${esc(e.rel)}</span>`:'';
@@ -2543,6 +2569,11 @@ if (typeof module !== 'undefined' && module.exports) {
     el.querySelectorAll('.rl-item-toggle').forEach(cb=>cb.onchange=()=>{
       const dk=cb.closest('.tl-item').dataset.day; const id=cb.dataset.id;
       C.toggleDayItem(db(), dk, id); persist();
+    });
+    el.querySelectorAll('.rl-item-restore').forEach(b=>b.onclick=()=>{
+      const dk=b.closest('.tl-item').dataset.day; const id=b.dataset.id;
+      const task=C.restoreDayItem(db(), dk, id);
+      if(task){ persist(); toast('已移回今日计划'); }
     });
     el.querySelectorAll('.rl-item-del').forEach(b=>b.onclick=()=>{
       const dk=b.closest('.tl-item').dataset.day; const id=b.dataset.id;
