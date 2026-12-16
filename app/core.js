@@ -965,8 +965,8 @@ function saveDayNote(db, dayKey, note) {
   return log;
 }
 
-// 跨天整批归档：今日计划中除“未来日期”外的任务全部归入总结概览。
-// 过期日期归到那天；今天到期 / 未填日期归到今天。归档事项完成状态跟随，同日同名去重。返回归档条数。
+// 完成即归档：只有勾选完成的任务归入总结概览；未完成任务无论日期是否过期都留在今日计划继续提醒。
+// 已完成任务按截止日期归到那天，未填日期归到今天；同日同名去重。返回归档条数。
 function archiveTasksToDayLogs(db, now) {
   now = now || new Date();
   if (!db.dayLogs) db.dayLogs = {};
@@ -974,14 +974,14 @@ function archiveTasksToDayLogs(db, now) {
   const kept = [];
   let archived = 0;
   (db.tasks || []).forEach(t => {
+    if (!t.done) { kept.push(t); return; }
     const dk = t.dueTime ? String(t.dueTime).slice(0, 10) : '';
-    if (dk && dk > today) { kept.push(t); return; }
     const target = dk || today;
     const log = ensureDayLog(db, target);
     const title = String(t.title || '').trim();
     const dup = log.items.some(x => (x.title || '').trim() === title);
     if (!dup) {
-      log.items.push({ id: uid('ditem'), title, done: !!t.done });
+      log.items.push({ id: uid('ditem'), title, done: true });
     }
     archived++;
   });
