@@ -727,13 +727,31 @@ function removeMediaType(db, id) {
   return t;
 }
 
-function addMedia(db, input) {
+// 校验并规范化完成日期（YYYY-MM-DD）：空输入返回 ''，非法日期返回 null
+function normalizeMediaDate(v) {
+  if (v === undefined || v === null) return '';
+  const s = String(v).trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+  return s;
+}
+
+function addMedia(db, input, now) {
+  let status = MEDIA_STATUS.includes(input.status) ? input.status : 'todo';
+  let doneDate = normalizeMediaDate(input.doneDate) || '';
+  if (doneDate) status = 'done';
+  else if (status === 'done') doneDate = dayKey(now || new Date());
   const item = {
     id: uid('media'),
     title: String(input.title || '').trim(),
     type: mediaTypesOf(db).some(t => t.id === input.type) ? input.type : 'book',
     planDate: input.planDate || '',
-    status: MEDIA_STATUS.includes(input.status) ? input.status : 'todo',
+    status,
+    doneDate,
     rating: Number.isInteger(input.rating) ? Math.min(5, Math.max(0, input.rating)) : 0,
     review: String(input.review || '').trim()
   };
@@ -742,15 +760,37 @@ function addMedia(db, input) {
   return item;
 }
 
-function updateMedia(db, id, patch) {
+function updateMedia(db, id, patch, now) {
   const m = db.media.find(x => x.id === id);
   if (!m) throw new Error('记录不存在');
   if (patch.title !== undefined) m.title = String(patch.title).trim();
   if (patch.type !== undefined && mediaTypesOf(db).some(t => t.id === patch.type)) m.type = patch.type;
   if (patch.planDate !== undefined) m.planDate = patch.planDate;
-  if (patch.status !== undefined && MEDIA_STATUS.includes(patch.status)) m.status = patch.status;
   if (patch.rating !== undefined) m.rating = Math.min(5, Math.max(0, Number(patch.rating) || 0));
   if (patch.review !== undefined) m.review = String(patch.review).trim();
+  const prevStatus = m.status;
+  if (patch.status !== undefined && MEDIA_STATUS.includes(patch.status)) m.status = patch.status;
+  if (patch.doneDate !== undefined) {
+    const d = normalizeMediaDate(patch.doneDate);
+    m.doneDate = d || '';
+    if (m.doneDate) m.status = 'done';
+    else if (m.status === 'done' && prevStatus !== 'done') m.doneDate = dayKey(now || new Date());
+  } else if (m.status === 'done' && prevStatus !== 'done') {
+    m.doneDate = dayKey(now || new Date());
+  } else if (m.status !== 'done') {
+    m.doneDate = '';
+  }
+  return m;
+}
+
+// 单独记录 / 修改 / 清空某条影音的完成日期；填日期即视为已完成并归入该日总结概览
+function setMediaDoneDate(db, id, dateStr, now) {
+  const m = db.media.find(x => x.id === id);
+  if (!m) throw new Error('记录不存在');
+  const d = normalizeMediaDate(dateStr);
+  if (d === null && String(dateStr || '').trim() !== '') throw new Error('完成日期格式不正确');
+  m.doneDate = d || '';
+  if (m.doneDate) m.status = 'done';
   return m;
 }
 
@@ -1054,20 +1094,35 @@ function relDayLabel(dk, now) {
 function buildDayAutoText(entry) {
   const parts = [];
   if (entry.total > 0) parts.push(`记录 ${entry.total} 项，完成 ${entry.done} 项`);
+  if (entry.mediaCount > 0) {
+    const names = entry.mediaItems.map(m => m.title).slice(0, 4).join('、');
+    const more = entry.mediaCount > 4 ? ' 等' : '';
+    parts.push(`影音阅读完成 ${entry.mediaCount} 项（${names}${more}）`);
+  }
   if (entry.expenseTotal > 0) parts.push(`当日支出 ¥${entry.expenseTotal.toFixed(2)}`);
   return parts.length ? parts.join('；') + '。' : '这一天还没有记录，补记一点吧。';
 }
 
-// 时间轴聚合：合并日日志与当日有支出的日期，按日期倒序（新的在前）
+// 时间轴聚合：合并日日志、当日完成的影音阅读与当日有支出的日期，按日期倒序（新的在前）
 function dayReview(db, now) {
   now = now || new Date();
   if (!db.dayLogs) db.dayLogs = {};
   const keys = new Set(Object.keys(db.dayLogs));
   (db.expenses || []).forEach(e => { if (e.date) keys.add(e.date); });
+  (db.media || []).forEach(m => { if (m.doneDate) keys.add(m.doneDate); });
   const entries = Array.from(keys).map(dk => {
     const log = db.dayLogs[dk] || { items: [], note: '', saved: false };
     const items = (log.items || []).map(x => ({ id: x.id, title: x.title, done: !!x.done }));
     const done = items.filter(x => x.done).length;
+    const mediaItems = (db.media || [])
+      .filter(m => m.doneDate === dk)
+      .map(m => ({
+        id: m.id,
+        title: m.title,
+        typeName: mediaTypeName(db, m.type),
+        rating: Number(m.rating) || 0,
+        review: m.review || ''
+      }));
     const expenseTotal = (db.expenses || [])
       .filter(e => e.date === dk)
       .reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -1076,6 +1131,8 @@ function dayReview(db, now) {
       weekday: weekdayOf(dk),
       rel: relDayLabel(dk, now),
       items,
+      mediaItems,
+      mediaCount: mediaItems.length,
       total: items.length,
       done,
       expenseTotal: Math.round(expenseTotal * 100) / 100,
@@ -1336,7 +1393,7 @@ const Core = {
   monthTasksOf, monthTaskStats, groupMonthTasksByCategory,
   buildMonthSummary, getMonthSummary, saveMonthSummary,
   MEDIA_STATUS, mediaTypesOf, mediaTypeName, addMediaType, renameMediaType, removeMediaType,
-  addMedia, updateMedia, removeMedia, mediaByType,
+  addMedia, updateMedia, removeMedia, mediaByType, setMediaDoneDate, normalizeMediaDate,
   GOAL_STATUS, addGoal, updateGoal, removeGoal, addSubGoal, updateSubGoal,
   removeSubGoal, syncGoalStatus, goalProgressDetail, linkSubToMonthTask,
   syncSubFromMonthTask, buildYearSummary, getYearSummary, saveYearSummary,
